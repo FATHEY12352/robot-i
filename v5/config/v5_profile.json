@@ -1,0 +1,11 @@
+{
+  "follower_1_port": "COM38",
+  "follower_2_port": "COM40",
+  "leader_port": "COM39",
+  "encoder_port": "COM42",
+  "leader_type": "as5600",
+  "teleop_mode": "1_to_1",
+  "top_cam_index": 0,
+  "wrist_cam_index": 1,
+  "simulate": false
+}

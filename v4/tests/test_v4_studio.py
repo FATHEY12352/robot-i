@@ -307,6 +307,34 @@ def test_train_command_builder_tf32_and_amp_rules():
     # AMP remains disabled even if a caller requests it for an ACT run.
     assert "--policy.use_amp=false" in runner.build_train_command(use_amp=True)
 
+
+def test_train_command_recommendations_workers_and_io_defaults(monkeypatch):
+    runner = ProcessRunner(root_dir=V4_ROOT)
+    assert runner.recommended_training_steps(1) == 8000
+    assert runner.recommended_training_steps(20) == 8000
+    assert runner.recommended_training_steps(40) == 14000
+    assert runner.recommended_training_steps(100) == 25000
+    assert runner.recommended_training_steps(0) == 8000
+    assert runner.default_num_workers("nt") == 0
+    assert runner.default_num_workers("posix") == 4
+
+    monkeypatch.setattr("core.process_runner.os.name", "nt")
+    cmd = runner.build_train_command(num_episodes=40)
+    assert "--steps=14000" in cmd
+    assert "--num_workers=0" in cmd
+    assert "--log_freq=100" in cmd
+    assert "--save_freq=5000" in cmd
+    assert "--policy.type=act" in cmd
+    assert "--tf32=true" in cmd
+    assert "--policy.use_amp=false" in cmd
+
+
+def test_record_command_uses_short_episode_defaults():
+    runner = ProcessRunner(root_dir=V4_ROOT)
+    cmd = runner.build_record_command()
+    assert "--dataset.episode_time_s=20" in cmd
+    assert "--dataset.reset_time_s=5" in cmd
+
 # =============================================================================
 
 def test_cloud_packager_packaging(tmp_path):
@@ -412,8 +440,64 @@ def test_gui_app_initialization():
         assert app.combo_follower_port.get() == app.profile.get("follower_port")
         assert app.combo_leader_port.get() == app.profile.get("leader_port")
         assert app.switch_push_hub.get() == 0  # False by default
+        assert app.entry_episode_time.get() == "20"
+        assert app.entry_reset_time.get() == "5"
+        assert app.combo_train_batch.get() in {"8", "16", "32", "64"}
+        assert app.switch_tf32.get() == 1
+        assert app.switch_disable_amp.get() == 1
+        assert app.switch_auto_advance.get() == 1
+        assert app._dataset_episode_count("voidstore/so101_pick_place") == 0
+        app._apply_training_preset(15000, 16)
+        assert app.entry_train_steps.get() == "15000"
+        assert app.combo_train_batch.get() == "16"
     finally:
         app.destroy()
+
+
+def test_windows_terminal_launch_preserves_space_arguments(monkeypatch):
+    import core.process_runner as process_runner_module
+
+    runner = ProcessRunner(root_dir=V4_ROOT)
+    captured = {}
+
+    class FakeProcess:
+        pid = 1234
+
+    def fake_popen(args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return FakeProcess()
+
+    monkeypatch.setattr(process_runner_module.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(process_runner_module.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(runner, "_watch_process", lambda *args, **kwargs: None)
+    cmd = ["lerobot-record", "--dataset.single_task=Pick the target object"]
+    runner.run_command_in_terminal(cmd)
+
+    assert captured["args"][0] == runner.get_python_exe()
+    assert captured["args"][-2:] == cmd
+    assert captured["kwargs"]["creationflags"] == process_runner_module.subprocess.CREATE_NEW_CONSOLE
+    assert "sentinel.write_text" in captured["args"][2]
+
+
+def test_process_runner_watcher_notifies_callback_once(monkeypatch):
+    import core.process_runner as process_runner_module
+
+    runner = ProcessRunner(root_dir=V4_ROOT)
+    callbacks = []
+
+    class FakeProcess:
+        returncode = 0
+
+        def poll(self):
+            return self.returncode
+
+    runner._watch_process(FakeProcess(), callbacks.append)
+    import time
+    deadline = time.time() + 1
+    while not callbacks and time.time() < deadline:
+        time.sleep(0.01)
+    assert callbacks == [0]
 
 
 def test_process_runner_edge_cases():
@@ -436,7 +520,14 @@ def test_process_runner_edge_cases():
     assert "lerobot-record" in cli_bin
 
     # Test terminal launch and termination
-    proc = runner.run_command_in_terminal([sys.executable, "-c", "import time; time.sleep(10)"], window_title="TestWindow")
+    import core.process_runner as process_runner_module
+    original_system = process_runner_module.platform.system
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(process_runner_module.platform, "system", lambda: "Linux")
+    try:
+        proc = runner.run_command_in_terminal([sys.executable, "-c", "import time; time.sleep(10)"], window_title="TestWindow")
+    finally:
+        monkeypatch.undo()
     assert proc is not None
     # Terminate should clean up the process
     stopped = runner.terminate_active_processes()

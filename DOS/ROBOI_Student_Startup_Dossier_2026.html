@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ROBOI EduLab — DOS | دراسة الجدوى وخطة Student Startup 2026 وتوطين الروبوتات التعليمية في روسيا</title>
+<style>
+@page {
+  size: A4;
+  margin: 10mm 11mm 12mm 11mm;
+  @bottom-left {
+    content: "ROBOI EduLab | DOS 2026 — الدراسة التنفيذية وإعداد منحة ФСИ";
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #64748b;
+  }
+  @bottom-right {
+    content: "صفحة " counter(page) " من " counter(pages);
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    font-size: 7.5pt;
+    color: #64748b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  color: #172033;
+  line-height: 1.40;
+  font-size: 8.85pt;
+  margin: 0;
+  background: #ffffff;
+}
+
+.cover {
+  height: 270mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-top: 7px solid #0f766e;
+  border-bottom: 5px solid #f59e0b;
+  padding: 4.5mm 3mm 3.5mm;
+  page-break-after: always;
+  break-after: page;
+}
+
+.cover-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 2.5mm;
+}
+
+.badge {
+  display: inline-block;
+  background: #0f766e;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 8pt;
+  padding: 1.4mm 3.2mm;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+}
+
+.badge-warn {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+
+.cover h1 {
+  font-size: 20.5pt;
+  line-height: 1.22;
+  color: #0f172a;
+  margin: 3.5mm 0 2mm;
+  font-weight: 800;
+}
+
+.cover .subtitle {
+  font-size: 10.3pt;
+  color: #0f766e;
+  font-weight: 700;
+  margin-bottom: 2.5mm;
+}
+
+h2 {
+  color: #0f766e;
+  font-size: 12.6pt;
+  border-right: 5px solid #f59e0b;
+  padding-right: 9px;
+  margin: 4.2mm 0 2mm;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+h3 {
+  color: #0f172a;
+  font-size: 10pt;
+  margin: 3.2mm 0 1.5mm;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+p {
+  text-align: justify;
+  margin: 0 0 2.4mm;
+}
+
+ul, ol {
+  margin: 0.8mm 0 2mm;
+  padding-right: 5.5mm;
+}
+
+li {
+  margin-bottom: 0.7mm;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2.6mm;
+  margin: 2.5mm 0;
+  break-inside: avoid;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.8mm;
+  margin: 2.5mm 0;
+  break-inside: avoid;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  gap: 3mm;
+  margin: 2.5mm 0;
+  break-inside: avoid;
+}
+
+.kpi {
+  border-top: 4px solid #0f766e;
+  background: #f8fafc;
+  border-left: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 2.4mm 2.8mm;
+  border-radius: 4px;
+}
+
+.kpi.amber { border-top-color: #f59e0b; }
+.kpi.blue { border-top-color: #1d4ed8; }
+.kpi.red { border-top-color: #dc2626; }
+
+.kpi strong {
+  display: block;
+  font-size: 12.2pt;
+  color: #0f766e;
+  line-height: 1.2;
+  margin-bottom: 1mm;
+}
+
+.kpi.amber strong { color: #b45309; }
+.kpi.blue strong { color: #1d4ed8; }
+.kpi.red strong { color: #b91c1c; }
+
+.kpi span.kpi-desc {
+  font-size: 7.8pt;
+  color: #475569;
+  display: block;
+  line-height: 1.35;
+}
+
+.box {
+  padding: 2.8mm 3.5mm;
+  border-radius: 5px;
+  margin: 2.6mm 0;
+  break-inside: avoid;
+}
+
+.notice { background: #fff7ed; border: 1px solid #fdba74; border-right: 4px solid #ea580c; }
+.good { background: #ecfdf5; border: 1px solid #86efac; border-right: 4px solid #059669; }
+.risk { background: #fef2f2; border: 1px solid #fca5a5; border-right: 4px solid #dc2626; }
+.info { background: #eff6ff; border: 1px solid #93c5fd; border-right: 4px solid #2563eb; }
+
+.quote {
+  border-right: 4px solid #0f766e;
+  padding: 2.6mm 3.8mm;
+  font-size: 9pt;
+  font-weight: 600;
+  background: #f0fdfa;
+  border-radius: 4px;
+  margin: 2.5mm 0;
+  break-inside: avoid;
+}
+
+.ru-box {
+  direction: ltr;
+  text-align: left;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #1d4ed8;
+  padding: 2mm 3mm;
+  border-radius: 4px;
+  font-size: 7.9pt;
+  line-height: 1.34;
+  margin: 1.5mm 0;
+  break-inside: avoid;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.8mm 0 2.6mm;
+  font-size: 7.9pt;
+  break-inside: avoid;
+}
+
+th {
+  background: #0f766e;
+  color: #ffffff;
+  text-align: right;
+  font-weight: 700;
+}
+
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 1.3mm 1.8mm;
+  vertical-align: top;
+}
+
+tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+tr.total-row td, tr.total-row th {
+  background: #e2e8f0;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.chart-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2.8mm 3.2mm;
+  background: #ffffff;
+  margin: 2.5mm 0;
+  break-inside: avoid;
+}
+
+.chart-title {
+  font-size: 9.1pt;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 1.8mm;
+}
+
+/* Clean CSS Horizontal Bar Charts (RTL-proof, normalized scales) */
+.hbar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.8mm;
+}
+
+.hbar-axis {
+  display: grid;
+  grid-template-columns: 185px 1fr 105px;
+  gap: 2.2mm;
+  font-size: 7.2pt;
+  color: #64748b;
+  margin-bottom: 1mm;
+}
+
+.hbar-axis-ticks {
+  direction: ltr;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 0.6mm;
+}
+
+.hbar-row {
+  display: grid;
+  grid-template-columns: 185px 1fr 105px;
+  align-items: center;
+  gap: 2.2mm;
+  font-size: 8pt;
+}
+
+.hbar-row.compact {
+  grid-template-columns: 122px 1fr 62px;
+  font-size: 7.7pt;
+}
+
+.hbar-axis.compact {
+  grid-template-columns: 122px 1fr 62px;
+}
+
+.hbar-label {
+  text-align: right;
+  color: #1e293b;
+  font-weight: 600;
+}
+
+.hbar-track {
+  direction: ltr;
+  background: #f1f5f9;
+  border-radius: 3px;
+  height: 13px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.hbar-range-bg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.28;
+}
+
+.hbar-range-solid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+}
+
+.hbar-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+
+.hbar-val {
+  direction: ltr;
+  text-align: left;
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 7.8pt;
+  white-space: nowrap;
+}
+
+.ceiling-note {
+  margin-top: 1.8mm;
+  font-size: 7.5pt;
+  color: #475569;
+  text-align: right;
+}
+
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: "Consolas", "Segoe UI", monospace;
+  font-size: 90%;
+}
+
+.ru {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.small {
+  font-size: 7.7pt;
+  color: #475569;
+}
+
+.source {
+  color: #475569;
+  font-size: 7.35pt;
+  line-height: 1.32;
+  word-break: break-word;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.4mm 1.8mm;
+  border-radius: 3px;
+  font-size: 7.2pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tag-ok { background: #dcfce7; color: #166534; }
+.tag-warn { background: #fef3c7; color: #92400e; }
+.tag-bad { background: #fee2e2; color: #991b1b; }
+.tag-blue { background: #dbeafe; color: #1e40af; }
+</style>
+</head>
+<body>
+
+<!-- ==================== COVER PAGE (SINGLE COMPACT PAGE) ==================== -->
+<section class="cover">
+  <div>
+    <div class="cover-top">
+      <span class="badge">DOS | DECISION &amp; OPERATING STUDY 2026</span>
+      <span class="badge badge-warn">إغلاق منحة ФСИ: 1 ديسمبر 2026 (10:00 MSK)</span>
+    </div>
+
+    <h1>ROBOI EduLab (SO-101 Physical AI)<br>الدراسة الشاملة وخطة الفوز بمنحة «Студенческий стартап» وتوطين الروبوتات التعليمية في روسيا</h1>
+    <p class="subtitle">توطين التصميم والتصنيع والذكاء الاصطناعي الفيزيائي للجامعات والمدارس ومراكز STEM — مدعوماً بتدقيق فعلي لملفات المستودع والبيانات الروسية الرسمية</p>
+
+    <div class="box notice">
+      <strong>الحكم التنفيذي الصريح (بدون مجاملة):</strong>
+      هل المشروع ناجح وقابل للفوز بمليون روبل؟ <strong>نعم — بشرط تصحيح التموضع فوراً.</strong><br>
+      نقطة الخطر الكبرى هي تقديم المشروع كـ «تصنيع ذراع SO-101 مطبوعة»، لأن المحكمين يعرفون أن التصميم الميكانيكي الأساسي لـ SO-101 مفتوح المصدر. أما إذا قُدم المشروع كـ <strong>«منظومة توطين روسية متكاملة لتعليم وبحث Physical AI (عتاد هجين بمشفر مغناطيسي لا تلامسي + لوحة V5 محلية + بيئة SO-101 Studio V4 + سياسات ACT مدرّبة + 10 معامل ФГОС ВО)»</strong>، فإن المشروع يمتلك ميزة تنافسية قوية تتفوق على أغلب المتقدمين لأن لديكم <strong>نموذجاً فعلياً شغالاً ببيانات حقيقية</strong> (50 حلقة / 19,091 إطار + 20/20 اختبار <span class="ltr">pytest</span>).
+    </div>
+
+    <div class="grid-4">
+      <div class="kpi">
+        <strong><span class="ltr">1,000,000 ₽</span></strong>
+        <span class="kpi-desc">منحة <span class="ru">«Студенческий стартап»</span> (الموجة 8 — 12 شهراً)</span>
+      </div>
+      <div class="kpi blue">
+        <strong><span class="ltr">~14 млрд ₽</span></strong>
+        <span class="kpi-desc">سوق الروبوتات التعليمية في روسيا سنوياً <span class="nowrap">(المحلي ≤12%)</span></span>
+      </div>
+      <div class="kpi amber">
+        <strong><span class="ltr">89k – 149k ₽</span></strong>
+        <span class="kpi-desc">نطاق سعر المحطة مقارنة بـ <span class="ltr">220k–474k ₽</span> للمنافسين</span>
+      </div>
+      <div class="kpi red">
+        <strong>7 أيام</strong>
+        <span class="kpi-desc">النافذة الحرجة: فيديو Demo + LOI + تقديم قبل 01.12.2026</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <h3 style="margin-top:1.5mm;">خريطة محتويات هذا الدليل (DOS Master File)</h3>
+    <table style="margin-bottom:2mm;">
+      <tr>
+        <th style="width:9%;">القسم</th>
+        <th style="width:36%;">المحور الأساسي</th>
+        <th>المخرج العملي المباشر لك</th>
+      </tr>
+      <tr>
+        <td><strong>1 – 2</strong></td>
+        <td>التدقيق الهندسي الصادق للمستودع + خارطة التوطين</td>
+        <td>فصل الأصول الجاهزة (<span class="ltr">V2/V3/v4/incoder</span>) عن النماذج القديمة (<span class="ltr">V1 PWM</span>)، وتحديد مسار التوطين <span class="ru">ПП РФ № 719</span></td>
+      </tr>
+      <tr>
+        <td><strong>3</strong></td>
+        <td>شروط <span class="ltr">Student Startup</span>، محاذير الأجانب، والفائزون المشابهون</td>
+        <td>تفادي غرامة <span class="ltr">800k–1M ₽</span> (<span class="ru">ФЗ-115 / КоАП 18.17</span>)، وإثبات الفوز بأمثلة موثقة من <span class="ru">НИТУ МИСИС</span></td>
+      </tr>
+      <tr>
+        <td><strong>4 – 5</strong></td>
+        <td>السوق، المشتريات <span class="ru">318-ФЗ / ПП 1875</span>، والجدوى المالية لـ 3 سنوات</td>
+        <td>سلم الأسعار للمدارس والجامعات، الـ 10 معامل، <span class="ltr">COGS</span> الحقيقي، نقطة التعادل، وتوقعات 3 سنوات متطابقة حسابياً</td>
+      </tr>
+      <tr>
+        <td><strong>6 – 7</strong></td>
+        <td>إقناع رئيس معهد الـ AI بـ <span class="ru">МИСИС</span> + المؤتمر والفريق والمستثمرين</td>
+        <td>بروتوكول <span class="ltr">Pilot 30 يوم</span> (إزالة خوف الأجهزة المعطلة)، عوائد المعهد، سلم التمويل (بدون كسر 51%)، وبناء الفريق</td>
+      </tr>
+      <tr>
+        <td><strong>8 – 9</strong></td>
+        <td>التسويق، خطة الطوارئ للـ 7 أيام، العرض التقديمي، ونصوص <span class="ltr">FASIE</span></td>
+        <td>قمع بيع 90 يوماً، جدول عمل يومي حتى 30 نوفمبر، نص استمارة <span class="ltr">online.fasie.ru</span> بالروسية، وسجل المخاطر والمصادر</td>
+      </tr>
+    </table>
+    <p class="small" style="margin-bottom:0;"><strong>منهجية الصرامة:</strong> كل حقيقة تقنية في هذا الملف موثقة مباشرة من مستودع <span class="ltr">d:\projekt\ARM</span>، وكل رقم سوقي أو تشريعي مسند إلى مصادره الروسية الرسمية، وأي رقم تقديري أو تخطيطي معلم بوضوح كـ «افتراض تخطيطي». تاريخ الإصدار: 23 نوفمبر 2026.</p>
+  </div>
+</section>
+
+<!-- ==================== SECTION 1: CODEBASE AUDIT ==================== -->
+<h2>1. التدقيق الهندسي الصادق: ماذا تملك فعلاً داخل ملفات المشروع اليوم؟</h2>
+<p>بما أنك طلبت الصراحة الكاملة وتجنب أي ثغرات أمام المحكمين أو المستثمرين أو مدير المعهد، تم فحص كل مجلدات المشروع (<span class="ltr">V1</span>، <span class="ltr">V1 Amazing Hand</span>، <span class="ltr">V2</span>، <span class="ltr">V3</span>، <span class="ltr">v4</span>، <span class="ltr">incoder arm</span>). النتيجة واضحة: <strong>لديكم منتج حقيقي قوي جداً في مسار <span class="ltr">V2 → V3 → v4 + incoder arm</span>، بينما كانت تقارير <span class="ltr">V1</span> تحتوي على أرقام وتصاميم متعارضة يجب عدم خلطها في العرض الجديد.</strong></p>
+
+<table>
+  <tr>
+    <th>المكون / المسار في المستودع</th>
+    <th>الحالة الفعلية المثبتة بالكود والسجلات</th>
+    <th>التصنيف في ملف المنحة والبيع</th>
+  </tr>
+  <tr>
+    <td><strong><span class="ltr">v4/</span> — <span class="ltr">SO-101 Studio V4</span></strong><br><span class="small">(<span class="ltr">app_v4.py</span>, <span class="ltr">v4_studio.log</span>, <span class="ltr">tests/</span>)</span></td>
+    <td><span class="tag tag-ok">جاهز ومختبر</span> اجتاز <strong>20/20 اختبار <span class="ltr">pytest</span> (~6.9 ثانية)</strong>. سجل <span class="ltr">v4_studio.log</span> يثبت بتاريخ 21.11.2026 نجاح فحص 6/6 سيرفو <span class="ltr">Feetech STS3215</span> على <span class="ltr">COM43</span> (<span class="ltr">12.0V OK</span>) وذراع قائد <span class="ltr">COM42</span> وتشغيل <span class="ltr">lerobot-teleoperate</span> (بعد معالجة انقطاعات 18.11.2026).</td>
+    <td><strong>الواجهة البرمجية الرئيسية للمنتج</strong> وركيزة إثبات <span class="ltr">TRL 4–5</span> في فيديو الـ Demo.</td>
+  </tr>
+  <tr>
+    <td><strong><span class="ltr">V3/</span> — البيانات والذكاء الاصطناعي</strong><br><span class="small">(<span class="ltr">datasets/so101_pick_place</span>, <span class="ltr">outputs/train/act_4090</span>, <span class="ltr">web/server.py</span>)</span></td>
+    <td><span class="tag tag-ok">أصل علمي قوي</span> قاعدة بيانات حقيقية: <strong>50 حلقة (19,091 إطار، 30 FPS)</strong> بكاميرتي <span class="ltr">top</span> و<span class="ltr">wrist</span> (<span class="ltr">640×480</span>). نموذجا <strong>ACT</strong> مدرّبان لـ 20,000 خطوة (<span class="ltr">act_so101_pick_place</span> و<span class="ltr">act_4090</span> بحجم <span class="ltr">206.7 MB</span>، <span class="ltr">batch_size=32</span>، <span class="ltr">tf32=true</span>)، مع خادم <strong><span class="ltr">WebSocket + HTTP</span> 3D (<span class="ltr">40 Hz</span>)</strong> وكينماتيكا DH (<span class="ltr">so101_kinematics.py</span>) و<span class="ltr">V2/so101.urdf</span>.</td>
+    <td><strong>دليل التفوق التقني (<span class="ltr">Physical AI Pipeline</span>)</strong>: يثبت أن النظام يجمع البيانات ويدرب شبكات عصبية فعلاً.</td>
+  </tr>
+  <tr>
+    <td><strong><span class="ltr">incoder arm/test2/</span></strong><br><span class="small">(<span class="ltr">main.cpp</span>, <span class="ltr">firmware.bin</span>, <span class="ltr">test_3joints.py</span>)</span></td>
+    <td><span class="tag tag-ok">ابتكار عتادي موازٍ</span> ذراع قائد مغناطيسي لا تلامسي: <span class="ltr">ESP32-C3 SuperMini</span> + مجمع <span class="ltr">0x70 I2C MUX</span> + <span class="ltr">6× AS5600</span> بدقة 12 بت (~100 Hz، مجمّع برمجياً في <span class="ltr">firmware.bin</span>) + سكريبت <span class="ltr">test_3joints.py</span> بمرشح <span class="ltr">OneEuroFilter</span> و<span class="ltr">ContinuousAngleTracker</span>.</td>
+    <td><strong>ميزة تنافسية وتوطينية كبرى</strong>: يخفض تكلفة ذراع القائد ~55% ويزيل التآكل؛ يُدمج كـ Plugin داخل <span class="ltr">Studio V4</span> في الربع الأول من المنحة.</td>
+  </tr>
+  <tr>
+    <td><strong><span class="ltr">V1/PCB/V4/V4.kicad_sch</span></strong><br><span class="small">(والأرقام القديمة في <span class="ltr">V1/ROBOI_Market_Analysis_Report.html</span>)</span></td>
+    <td><span class="tag tag-bad">لا يصلح لـ SO-101</span> لوحة 6V PWM قديمة (<span class="ltr">TPS54560BDDA</span> 6V + <span class="ltr">ESP32-S3-WROOM-1</span> + <span class="ltr">2× DRV8874</span> + 6 مخارج PWM لـ <span class="ltr">TD-8120MG</span>). تقرير <span class="ltr">V4_erc.rpt</span> يظهر 0 أخطاء ERC، لكن آخر تقرير <span class="ltr">V4_drc.rpt</span> يظهر <strong>339 مخالفة DRC</strong> ولا تحتوي ناقل 12V Half-Duplex TTL لـ <span class="ltr">STS3215</span>. أرقام الـ 5,450 ₽ / 12,000 ₽ كانت تخص ذلك النموذج القديم.</td>
+    <td><strong>لا يُعرض كلوحة منتج نهائي!</strong> يُذكر فقط كمرحلة بحث أولى؛ وميزانية المنحة تموّل تصميم <strong>لوحة <span class="ltr">V5</span> الروسية (12V TTL + ESD + E-Stop)</strong> عبر مصنع محلي.</td>
+  </tr>
+  <tr>
+    <td><strong><span class="ltr">V1 Amazing Hand/</span></strong><br><span class="small">(<span class="ltr">README.md</span> — قائمة Ozon)</span></td>
+    <td><span class="tag tag-warn">قائمة مشتريات فقط</span> خطة BOM لشراء مكونات يد <span class="ltr">Pollen Robotics (8-DOF, SCS0009)</span> من Ozon؛ لا يوجد كود تحكم أو نموذج مجمع ومختبر لها هنا.</td>
+    <td><strong>خط R&amp;D للعام الثاني / منحة Start-1</strong> (End-Effector متقدم). إدخالها في العام الأول يشتت التنفيذ ويضاعف مخاطر الفشل.</td>
+  </tr>
+</table>
+
+<div class="chart-card">
+  <div class="chart-title">المعمارية الفعلية لمنتج ROBOI EduLab Station (الذي ستقدمه في المنحة والمؤتمر)</div>
+  <svg viewBox="0 0 820 138" width="100%" direction="ltr" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Segoe UI', Tahoma, Arial, sans-serif; direction: ltr;">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+      </marker>
+    </defs>
+    <rect x="10" y="10" width="192" height="114" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+    <text x="106" y="32" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">1. Magnetic Leader Arm</text>
+    <text x="106" y="51" text-anchor="middle" font-size="10" fill="#1e293b">ESP32-C3 + I2C MUX (0x70)</text>
+    <text x="106" y="68" text-anchor="middle" font-size="10" fill="#1e293b">6x AS5600 (12-bit @ 100Hz)</text>
+    <text x="106" y="85" text-anchor="middle" font-size="9.5" fill="#475569">OneEuroFilter + ContinuousTracker</text>
+    <text x="106" y="108" text-anchor="middle" font-size="9.5" font-weight="700" fill="#059669">BOM: ~4,000 - 7,200 RUB</text>
+
+    <line x1="202" y1="67" x2="235" y2="67" stroke="#0f766e" stroke-width="2.2" marker-end="url(#arr)"/>
+
+    <rect x="240" y="10" width="208" height="114" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+    <text x="344" y="32" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">2. SO-101 Studio V4</text>
+    <text x="344" y="51" text-anchor="middle" font-size="10" fill="#1e293b">Auto COM &amp; Dual-Cam Discovery</text>
+    <text x="344" y="68" text-anchor="middle" font-size="10" fill="#1e293b">LeRobot Record (50 ep / 19k fr)</text>
+    <text x="344" y="85" text-anchor="middle" font-size="9.5" fill="#1e293b">ACT Policy Trainer (20k steps, TF32)</text>
+    <text x="344" y="108" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8">20/20 pytest + Hardware Logs</text>
+
+    <line x1="448" y1="67" x2="481" y2="67" stroke="#0f766e" stroke-width="2.2" marker-end="url(#arr)"/>
+
+    <rect x="486" y="10" width="194" height="114" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+    <text x="583" y="32" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9a3412">3. Follower + Vision</text>
+    <text x="583" y="51" text-anchor="middle" font-size="10" fill="#1e293b">6x Feetech STS3215 (12V Bus)</text>
+    <text x="583" y="68" text-anchor="middle" font-size="10" fill="#1e293b">Top + Wrist RGB (640x480 @ 30fps)</text>
+    <text x="583" y="85" text-anchor="middle" font-size="9.5" fill="#475569">Grant Target: V5 PCB (Rezonit) + E-Stop</text>
+    <text x="583" y="108" text-anchor="middle" font-size="9.5" font-weight="700" fill="#c2410c">60 Hz Smooth Autonomous Rollout</text>
+
+    <line x1="680" y1="67" x2="707" y2="67" stroke="#0f766e" stroke-width="2.2" marker-end="url(#arr)"/>
+
+    <rect x="712" y="10" width="98" height="114" rx="8" fill="#f8fafc" stroke="#0f766e" stroke-width="2"/>
+    <text x="761" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#0f766e">4. EduLab</text>
+    <text x="761" y="58" text-anchor="middle" font-size="10" fill="#1e293b">10 Labs</text>
+    <text x="761" y="76" text-anchor="middle" font-size="10" fill="#1e293b">FGOS VO</text>
+    <text x="761" y="95" text-anchor="middle" font-size="9" fill="#475569">RF Warranty</text>
+    <text x="761" y="110" text-anchor="middle" font-size="9" fill="#475569">24-48h ZIP</text>
+  </svg>
+</div>
+
+<!-- ==================== SECTION 2: LOCALIZATION REALITY & ROADMAP ==================== -->
+<h2>2. حقيقة التوطين المحلي في روسيا: ماذا يُصنع داخل روسيا اليوم وغداً؟</h2>
+<p>سألتَ هل يمكن أن يكون المشروع <strong>تصميم محلي وتصنيع محلي داخل روسيا</strong>؟ الإجابة الصادقة: في روسيا، لا توجد اليوم مصانع اقتصادية لإنتاج رقائق أشباه الموصلات الدقيقة مثل <span class="ltr">ESP32-C3</span> أو <span class="ltr">AS5600</span> أو محركات <span class="ltr">STS3215</span> بالكامل محلياً — وحتى الشركات الروسية المنافسة تستورد هذه الرقائق والمواتير من الصين. لكن <strong>التوطين الذي يعترف به السوق واللوائح الروسية (وسجل <span class="ru">Минцифры</span> ثم <span class="ru">ПП РФ № 719</span>)</strong> يتحقق تدريجياً عبر تملك التصميم والإلكترونيات والبرمجيات والتجميع النهائي في موسكو:</p>
+
+<table>
+  <tr>
+    <th>النظام الفرعي</th>
+    <th>المرحلة 1 (الآن — الشهر 6، عبر منحة المليون)</th>
+    <th>المرحلة 2 (الأشهر 9–24، التوسع نحو سجل ПП РФ № 719)</th>
+  </tr>
+  <tr>
+    <td><strong>الميكانيكا والهيكل</strong></td>
+    <td>تصميم CAD مقوّى محلياً (تحمل كابلات معملية، أغطية أمان، قاعدة تثبيت جامعية) + طباعة <span class="ltr">PETG-CF</span> في مزارع طباعة بموسكو/МИСИС.</td>
+    <td>قوالب حقن بلاستيك (<span class="ru">литьё пластмас</span>) ومقاطع ألمنيوم مقطوعة ليزرياً محلياً لخفض زمن التجميع 60%.</td>
+  </tr>
+  <tr>
+    <td><strong>الإلكترونيات واللوحة</strong></td>
+    <td>تصميم مخطط <span class="ltr">V5 PCB</span> محلياً (12V TTL + حماية عكس القطبية/ESD + E-Stop) + تصنيع وتجميع SMT في مصنع <strong><span class="ru">ООО «Резонит»</span></strong> (زيلينوغراد/موسكو).</td>
+    <td>اختبار حصة ميكروكونترولر روسي أو معتمد في نظام النقاط (<span class="ru">балльная система ПП РФ № 719</span>) + إصدار شهادة <span class="ru">ТР ТС 004/020</span>.</td>
+  </tr>
+  <tr>
+    <td><strong>البرمجيات والذكاء الاصطناعي</strong></td>
+    <td><span class="ltr">100%</span> ملكية محلية: <span class="ltr">SO-101 Studio V4</span> + واجهة Web 3D + تكامل القائد المغناطيسي + أوزان <span class="ltr">ACT</span> مدربة + تسجيل في <strong><span class="ru">Роспатент</span></strong>.</td>
+    <td>إدراج الحزمة البرمجية في <strong>سجل البرمجيات الروسية (<span class="ru">Реестр отечественного ПО Минцифры</span>)</strong> — وهو شرط قوي جداً لمناقصات الجامعات.</td>
+  </tr>
+  <tr>
+    <td><strong>المنهج والتدريس (<span class="ru">УМК</span>)</strong></td>
+    <td><span class="ltr">100%</span> روسي: 10 معامل كاملة بالروسية وفق معايير <span class="ru">ФГОС ВО</span> وورش عمل المدارس.</td>
+    <td>اعتماد مشترك مع معهد الذكاء الاصطناعي بـ <span class="ru">МИСИС</span> كمعيار دورات <span class="ru">ДПО</span> ومسابقات <span class="ru">НТИ / Сириус</span>.</td>
+  </tr>
+</table>
+
+<!-- ==================== SECTION 3: FASIE ELIGIBILITY & PRECEDENTS ==================== -->
+<h2>3. شروط منحة «Студенческий стартап» (الموجة 8)، محاذير الطالب الأجنبي، والفائزون المشابهون</h2>
+<p>وفق اللائحة الرسمية لصندوق دعم الابتكار (<span class="ru">Фонд содействия инновациям — ФСИ</span>) للدورة الثامنة من مسابقة <strong>«Студенческий стартап»</strong>، الموعد النهائي هو <strong>1 ديسمبر 2026 الساعة 10:00 صباحاً بتوقيت موسكو</strong> عبر البوابة الرسمية <span class="ltr">online.fasie.ru</span>. التمويل بقيمة <strong><span class="ltr">1,000,000 ₽</span></strong> لمدة <strong>12 شهراً</strong>، ويُصرف على مرحلتين: الأولى لتأسيس الشركة وبناء الأساس، والثانية لإتمام النموذج وخطة العمل والموقع الإلكتروني.</p>
+
+<table>
+  <tr>
+    <th>البند التنظيمي</th>
+    <th>القاعدة الرسمية في <span class="ltr">FASIE 2026</span></th>
+    <th>الأثر القانوني والتنفيذي المباشر عليك في موسكو</th>
+  </tr>
+  <tr>
+    <td><strong>الموعد والمسار</strong></td>
+    <td>الموجة 8: <span class="ltr">29.10.2026 — 01.12.2026 (10:00 MSK)</span>؛ 7 مسارات (<span class="ltr">Н1–Н7</span>).</td>
+    <td>ارفع الطلب قبل 30 نوفمبر مساءً. اختر مسار <strong><span class="ltr">Н4</span> (أجهزة جديدة وتقنيات إنتاج ذكية)</strong> مع إبراز مكون الـ AI، أو <span class="ltr">Н1</span> إن ركزت على منصة التدريب. (<span class="ltr">Н4</span> أنسب للروبوت المتكامل في МИСИС).</td>
+  </tr>
+  <tr>
+    <td><strong>أهلية الطالب الأجنبي</strong></td>
+    <td>مسموح للطلاب الأجانب المقيدين نظامياً بالجامعات الروسية المعتمدة (بمن فيهم طلاب <span class="ru">НИТУ МИСИС</span>) بشرط عدم الحصول على المنحة سابقاً.</td>
+    <td>جهّز فوراً: (1) جواز السفر + <strong>ترجمة روسية موثقة (<span class="ru">нотариальный перевод</span>)</strong>، (2) التسجيل (<span class="ru">уведомление о прибытии</span>) أو <span class="ru">РВПО / ВНЖ</span>، (3) شهادة القيد (<span class="ru">справка об обучении</span>).</td>
+  </tr>
+  <tr>
+    <td><strong>تأسيس <span class="ru">ООО</span> والملكية</strong></td>
+    <td>تسجيل شركة <span class="ru">ООО</span> في روسيا يكون فيها الفائز <strong>المدير العام (<span class="ru">Генеральный директор</span>)</strong> ويمتلك <strong>أكثر من 50% (<span class="ltr">≥51%</span>)</strong>.</td>
+    <td><strong>خط أحمر:</strong> لا تمنح الجامعة أو أي مستثمر <span class="ltr">50%</span> أو أكثر قبل إنهاء التزامات المنحة. التفاوض مع أي شريك لاحقاً يكون في حدود <span class="ltr">≤49%</span> أو بقرض قابل للتحويل.</td>
+  </tr>
+  <tr>
+    <td><strong>الانتقال للمنح التالية</strong></td>
+    <td>منحة <span class="ru">УМНИК</span> تشترط الجنسية الروسية. أما منحة <strong>«Старт-1»</strong> (حتى 5 ملايين ₽) فمفتوحة للشركات الروسية.</td>
+    <td>بعد تأسيس <span class="ru">ООО</span>، تصبح مؤهلاً لمنحة <strong><span class="ru">Старт-1</span> (<span class="ltr">≤5,000,000 ₽</span>، 0% تمويل مشترك إلزامي، عمر الشركة حتى 3 سنوات لخريجي Student Startup)</strong>.</td>
+  </tr>
+</table>
+
+<div class="box risk">
+  <strong>إنذار قانوني قاتل للطالب الأجنبي عند تأسيس الشركة (<span class="ru">п. 3 ст. 14 № 115-ФЗ</span> + <span class="ru">ч. 3 ст. 7 № 402-ФЗ</span> + <span class="ru">ч. 1 ст. 18.17 КоАП РФ</span>):</strong><br>
+  يُحظر قانوناً على المواطن الأجنبي الذي لا يحمل إقامة (<span class="ru">РВП / РВПО / ВНЖ</span>) أن يتولى وظيفة <strong>المحاسب الرئيسي (<span class="ru">главный бухгалтер</span>)</strong> أو يمسك دفاتر الحسابات بنفسه داخل شركته <span class="ru">ООО</span>، وتصل الغرامة في موسكو إلى <strong><span class="ltr">800,000 – 1,000,000 ₽</span></strong> أو إيقاف النشاط 14–90 يوماً.<br>
+  <strong>الحل الإلزامي البسيط:</strong> التعاقد منذ اليوم الأول لتأسيس <span class="ru">ООО</span> مع شركة محاسبة خارجية (<span class="ru">бухгалтерский аутсорсинг</span>) أو خدمة محاسبة بنكية (5,000–10,000 ₽ شهرياً)، وإدراج هذا البند في ميزانية المنحة.
+</div>
+
+<h3>هل فازت مشاريع مشابهة من قبل؟ وكيف نصيغ «الجدة» أمام اعتراض «معمولة قبل كده»؟</h3>
+<p>نعم وبشكل موثق في سجلات <span class="ru">ФСИ</span> — بل فازت داخل <strong>نفس جامعتك <span class="ru">НИТУ МИСИС</span></strong>:</p>
+<table>
+  <tr>
+    <th>الفائز / المشروع الموثق</th>
+    <th>الجامعة والموجة</th>
+    <th>المسار</th>
+    <th>الموضوع الفائز والدلالة لمشروع ROBOI</th>
+  </tr>
+  <tr>
+    <td><strong><span class="ru">Василий Яндараев</span></strong></td>
+    <td><span class="ru">НИТУ МИСИС</span> (الموجة 5، 2024)</td>
+    <td><span class="ltr">Н4</span></td>
+    <td><span class="ru"><em>«Универсальный захват для коллаборативного робота-манипулятора»</em></span> (<span class="ltr">1,000,000 ₽</span>) — يثبت قبول أجزاء الكوبوتات داخل MISIS.</td>
+  </tr>
+  <tr>
+    <td><strong>مشروع <span class="ru">«Робот-экскурсовод» / Abi2bot</span></strong></td>
+    <td><span class="ru">НИТУ МИСИС</span></td>
+    <td><span class="ltr">Н4</span></td>
+    <td>فاز بمليون روبل لبناء روبوت تفاعلي من MISIS — يثبت دعم الجامعة لهذا النوع من الهاردوير.</td>
+  </tr>
+  <tr>
+    <td><strong><span class="ru">Владимир Добровольский</span></strong></td>
+    <td><span class="ru">СарФТИ НИЯУ МИФИ</span> (2026)</td>
+    <td><span class="ltr">Н1</span></td>
+    <td><span class="ru"><em>«Создание автономной интеллектуальной системы управления робо-манипуляторами...»</em></span> (<span class="ltr">1,000,000 ₽</span>) — تحكم ذكي مستقل في 2026.</td>
+  </tr>
+  <tr>
+    <td><strong><span class="ru">Роман Ловчев</span></strong></td>
+    <td><span class="ru">Камышинский тех. институт</span></td>
+    <td><span class="ltr">Н1/Н4</span></td>
+    <td>نظام رؤية حاسوبية (<span class="ltr">CV</span>) لمراقبة جودة الطباعة ثلاثية الأبعاد (<span class="ltr">1,000,000 ₽</span>).</td>
+  </tr>
+</table>
+
+<div class="quote">
+  <strong>صياغة الجدة الذهبية (كيف تقنع اللجنة أنك لست مجرد نسخة GitHub):</strong> «نحن لا نبيع ملفات ميكانيكية منسوخة لـ 6 محاور. الجدة الهندسية في ROBOI EduLab تكمن في 4 أصول محلية متكاملة قابلة للحماية في <span class="ru">Роспатент</span>: (1) وحدة قائد مغناطيسية لا تلامسية منخفضة التأخير (<span class="ltr">AS5600 + ESP32-C3 + OneEuroFilter</span>) تمنع تآكل تروس التدريس، (2) لوحة تحكم روسية <span class="ltr">V5 (12V TTL + ESD + E-Stop)</span> بتصنيع <span class="ru">Резонит</span>، (3) بيئة <span class="ltr">SO-101 Studio V4</span> لتدريب واستدلال <span class="ltr">ACT (60 Hz)</span> بنقرة واحدة بدون تعقيد لينكس، و(4) منهج روسي متكامل بـ 10 معامل وفق <span class="ru">ФГОС ВО</span>.»
+</div>
+
+<div class="box info">
+  <strong>التقييم الصريح لفرصة الفوز اليوم:</strong> بنص نظري فقط بدون فيديو ولا خطابات = <strong><span class="ltr">25%–35%</span></strong>. أما بتقديم نفس الكود الموجود + <strong>فيديو 5 دقائق للذراع يلتقط الأشياء ذاتياً بالـ ACT</strong> + <strong>خطاب دعم/تجربة من معهدك بـ МИСИС</strong> + <strong>2–3 خطابات اهتمام (<span class="ru">LOI</span>)</strong> = تقفز الفرصة إلى <strong><span class="ltr">70%–80%+</span></strong> لأن معظم المتقدمين يقدمون أوراقاً بلا عتاد يعمل.
+</div>
+
+<!-- ==================== SECTION 4: MARKET, TIERING, 10 LABS & COMPETITION ==================== -->
+<h2>4. السوق الروسي، المشتريات، تقسيم المدارس والجامعات، والمنافسة الفعلية</h2>
+<p>سوق الروبوتات التعليمية في روسيا يُقدر بنحو <strong>14 مليار روبل سنوياً</strong> (<strong>64% للمدارس</strong>، <strong>21% لرياض الأطفال</strong>، <strong>15% للجامعات والكليات</strong>). ومع خروج Lego/VEX والموردين الأوروبيين، لا تتجاوز حصة المصنعين المحليين <strong><span class="ltr">≤12%</span></strong> وفق بيانات <span class="ru">Минпромторг</span> و<span class="ru">АИДТ</span>، بالتوازي مع بنية تحتية جاهزة: <strong>~16,000 مركز «Точка роста»</strong>، و<strong>496 «Кванториум»</strong>، و<strong>300+ «IT-куб»</strong>، والمشروع القومي <strong>«Средства производства и автоматизации» (~350 مليار ₽، 2025–2030)</strong>.</p>
+
+<h3>الإطار القانوني للمشتريات المحدّث (2025–2026) وحساب السوق (TAM / SAM / SOM)</h3>
+<ul>
+  <li><strong>قانون <span class="ru">№ 318-ФЗ</span> + قرار الحكومة <span class="ru">ПП РФ № 1875</span>:</strong> وحّد المعاملة الوطنية بين <span class="ru">44-ФЗ</span> و<span class="ru">223-ФЗ</span> (بدلاً من المراسيم الملغاة 878/126н/2013/2014). يغطي الملحق № 2 رمز <strong><span class="ltr">ОКПД 2: 32.99.53</span></strong> بقاعدة <strong><span class="ru">«второй лишний»</span></strong> فور إدراج المنتج في سجل <span class="ru">ПП РФ № 719</span>.</li>
+  <li><strong>التعاقد السريع المباشر قبل دخول سجل 719:</strong> بموجب <strong><span class="ru">п. 4, 5 ч. 1 ст. 93 44-ФЗ</span></strong> ومنصة <strong><span class="ru">ЕАТ «Берёзка»</span></strong>، تشتري الجامعة أو المدرسة مباشرة حتى <strong><span class="ltr">600,000 ₽</span> للعقد الواحد</strong> خلال أيام — أي <strong>4 إلى 5 محطات ROBOI في فاتورة واحدة سريعة</strong> دون مناقصة!</li>
+  <li><strong>حجم السوق القابل للاستحواذ:</strong> <span class="ltr">TAM ≈ 14 млрд ₽/سنة</span> | <span class="ltr">SAM ≈ 1.0–1.8 млрд ₽/سنة</span> (~1,200 كلية/قسم تقني + ~800 مركز STEM متقدم × 500k–900k ₽) | <span class="ltr">SOM</span>: السنة 1 (8 محطات) ← السنة 2 (30–35 محطة) ← السنة 3 (70–90 محطة = ~0.7% فقط من SAM).</li>
+</ul>
+
+<div class="grid-2">
+  <div>
+    <h3 style="margin-top:0;">تقسيم المنتج بين المدارس والجامعات</h3>
+    <table>
+      <tr>
+        <th>الفئة المستهدفة</th>
+        <th>الحزمة والسعر</th>
+        <th>التركيز التعليمي</th>
+      </tr>
+      <tr>
+        <td><strong>1. المدارس الثانوية ومراكز <span class="ru">Кванториум / IT-куб</span></strong><br>(<span class="ltr">ROBOI STEM Lite</span>)</td>
+        <td><strong><span class="ltr">89,000 ₽</span></strong><br>(ذراع + قائد مغناطيسي + كاميرا + <span class="ltr">Studio</span>)</td>
+        <td>أساسيات الروبوتات، التحريك بالتلقين (<span class="ltr">Teleop</span>)، الرؤية الحاسوبية المبسطة، ومسابقات <span class="ru">НТИ / Сириус</span>.</td>
+      </tr>
+      <tr>
+        <td><strong>2. الجامعات ومعاهد الـ AI و<span class="ru">СПО</span></strong><br>(<span class="ltr">ROBOI EduLab Pro</span>)</td>
+        <td><strong><span class="ltr">125k – 149k ₽</span></strong><br>(+ كاميرتان + لوحة V5 + <span class="ru">УМК 10 Labs</span> + تدريب)</td>
+        <td>تدريس <span class="ltr">Physical AI</span>، جمع <span class="ltr">Datasets</span>، تدريب <span class="ltr">ACT / Diffusion</span>، وتجارب <span class="ru">ФГОС ВО</span> والأبحاث.</td>
+      </tr>
+    </table>
+  </div>
+  <div>
+    <h3 style="margin-top:0;">محتوى المنهج الروسي (10 معامل مبنية على كودك الفعلي)</h3>
+    <table>
+      <tr>
+        <th>المعامل</th>
+        <th>الموضوع التعليمي والأصل في المستودع</th>
+      </tr>
+      <tr>
+        <td><strong>1–3</strong></td>
+        <td>ناقل <span class="ltr">12V TTL</span>، قراءة المشفرات المغناطيسية <span class="ltr">AS5600</span>، ومرشح <span class="ltr">OneEuroFilter</span> (<span class="ltr">incoder arm/</span>).</td>
+      </tr>
+      <tr>
+        <td><strong>4–6</strong></td>
+        <td>الكينماتيكا الأمامية والعكسية <span class="ltr">DH / URDF</span> (<span class="ltr">V3/kinematics</span>) والتوأم الرقمي 3D (<span class="ltr">V3/web</span>).</td>
+      </tr>
+      <tr>
+        <td><strong>7–8</strong></td>
+        <td>الرؤية ثنائية الكاميرا (<span class="ltr">Top + Wrist</span>) وتسجيل 50 حلقة سلوكية بصيغة <span class="ltr">Parquet</span> (<span class="ltr">v4</span>).</td>
+      </tr>
+      <tr>
+        <td><strong>9–10</strong></td>
+        <td>تدريب شبكة <span class="ltr">ACT (TF32)</span> وتشغيل الاستدلال الذاتي <span class="ltr">60 Hz</span> + مشروع تخرج (<span class="ru">ФГОС ВО</span>).</td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<div class="chart-card">
+  <div class="chart-title">مقارنة الأسعار الفعلية الموثقة في السوق الروسي (₽) مقابل سقف الشراء المباشر 600,000 ₽</div>
+  <div class="hbar-axis">
+    <div></div>
+    <div class="hbar-axis-ticks"><span>0</span><span>150k</span><span>300k</span><span>450k</span><span>600k ₽ (سقف 44-ФЗ)</span></div>
+    <div></div>
+  </div>
+  <div class="hbar-list">
+    <div class="hbar-row">
+      <div class="hbar-label">AliExpress SO-ARM101 (خام بلا دعم)</div>
+      <div class="hbar-track"><div class="hbar-range-solid" style="left:4%; width:6%; background:#94a3b8;"></div></div>
+      <div class="hbar-val">24k – 60k ₽</div>
+    </div>
+    <div class="hbar-row">
+      <div class="hbar-label" style="color:#0f766e;">ROBOI EduLab (محطة كاملة + УМК)</div>
+      <div class="hbar-track"><div class="hbar-range-bg" style="left:0; width:14.8%; background:#0f766e;"></div><div class="hbar-range-solid" style="left:14.8%; width:10%; background:#0f766e;"></div></div>
+      <div class="hbar-val" style="color:#0f766e;">89k – 149k ₽</div>
+    </div>
+    <div class="hbar-row">
+      <div class="hbar-label">Elephant myCobot 280 / AI Kit</div>
+      <div class="hbar-track"><div class="hbar-range-bg" style="left:0; width:19.2%; background:#3b82f6;"></div><div class="hbar-range-solid" style="left:19.2%; width:10%; background:#3b82f6;"></div></div>
+      <div class="hbar-val">115k – 175k ₽</div>
+    </div>
+    <div class="hbar-row">
+      <div class="hbar-label">Promobot M Edu (روسي صناعي)</div>
+      <div class="hbar-track"><div class="hbar-range-bg" style="left:0; width:56.7%; background:#6366f1;"></div><div class="hbar-range-solid" style="left:56.7%; width:9.2%; background:#6366f1;"></div></div>
+      <div class="hbar-val">340k – 395k ₽</div>
+    </div>
+    <div class="hbar-row">
+      <div class="hbar-label">Dobot Magician / Lite (صيني)</div>
+      <div class="hbar-track"><div class="hbar-range-bg" style="left:0; width:36.7%; background:#f59e0b;"></div><div class="hbar-range-solid" style="left:36.7%; width:35%; background:#f59e0b;"></div></div>
+      <div class="hbar-val">220k – 430k ₽</div>
+    </div>
+    <div class="hbar-row">
+      <div class="hbar-label">Hobots D (روسي)</div>
+      <div class="hbar-track"><div class="hbar-range-bg" style="left:0; width:65.8%; background:#8b5cf6;"></div><div class="hbar-range-solid" style="left:65.8%; width:13.2%; background:#8b5cf6;"></div></div>
+      <div class="hbar-val">395k – 474k ₽</div>
+    </div>
+  </div>
+  <div class="ceiling-note">الجزء الداكن يمثل نطاق السعر الفعلي لكل منتج (من الحد الأدنى إلى الأقصى). محطات ROBOI تتيح للجامعة شراء 4–5 محطات كاملة في عقد واحد سريع تحت سقف 600k ₽ (بينما myCobot 320 يصل إلى 300k–450k+ ₽).</div>
+</div>
+
+<!-- ==================== SECTION 5: UNIT ECONOMICS & 3-YEAR FINANCIAL MODEL ==================== -->
+<h2>5. دراسة الجدوى الاقتصادية: التكلفة الحقيقية، المليون روبل، والعائد المالي لـ 3 سنوات</h2>
+<p>خلافاً للتقديرات المتضاربة في ملفات <span class="ltr">V1</span> السابقة (التي وضعت <span class="ltr">5,450 ₽</span> كـ BOM لنظام PWM قديم)، يعتمد هذا التحليل على <strong>الأسعار الحقيقية الموثقة في روسيا (AliExpress / Ozon / Резонит)</strong> في نوفمبر 2026، وبنموذج محاسبي متطابق الأرقام:</p>
+
+<div class="grid-2">
+  <div>
+    <h3 style="margin-top:0;">أولاً: تكلفة الوحدة الكاملة (<span class="ltr">COGS</span>) والهامش</h3>
+    <table>
+      <tr>
+        <th>البند (Follower + Magnetic Leader + Dual-Cam)</th>
+        <th>تجريبي سريع (1–5 وحدات)</th>
+        <th>دفعة (10–30 وحدة)</th>
+      </tr>
+      <tr>
+        <td>6× سيرفو <span class="ltr">STS3215</span><br><span class="small"><span class="ltr">(AliExpress 1k–2.5k; Ozon 1.5k–3k+ ₽)</span></span></td>
+        <td class="nowrap"><span class="ltr">12k – 18k ₽</span></td>
+        <td class="nowrap"><span class="ltr">7.5k – 12k ₽</span></td>
+      </tr>
+      <tr>
+        <td>القائد المغناطيسي (<span class="ltr">ESP32-C3 + 6× AS5600</span> + طباعة)<br><span class="small"><span class="ltr">(ESP32-C3: 250–400 ₽; AS5600: 250–500 ₽)</span></span></td>
+        <td class="nowrap"><span class="ltr">5.2k – 7.2k ₽</span></td>
+        <td class="nowrap"><span class="ltr">4.0k – 5.5k ₽</span></td>
+      </tr>
+      <tr>
+        <td>لوحة <span class="ltr">V5</span> الروسية + محول <span class="ltr">12V</span> + كابلات</td>
+        <td><span class="ltr">4.5k – 6.5k ₽</span></td>
+        <td><span class="ltr">3.0k – 4.5k ₽</span></td>
+      </tr>
+      <tr>
+        <td>هيكل <span class="ltr">PETG-CF</span> + رولمان + كاميرتان + حامل</td>
+        <td><span class="ltr">7.3k – 9.3k ₽</span></td>
+        <td><span class="ltr">5.5k – 7.0k ₽</span></td>
+      </tr>
+      <tr class="total-row">
+        <td>المواد المباشرة (<span class="ltr">Direct BOM</span>)</td>
+        <td><span class="ltr">29k – 41k ₽</span></td>
+        <td><span class="ltr">20k – 29k ₽</span></td>
+      </tr>
+      <tr>
+        <td>التجميع، حرق 24 ساعة، التغليف، <span class="ru">ЗИП 10%</span></td>
+        <td><span class="ltr">10k – 12k ₽</span></td>
+        <td><span class="ltr">8k – 11k ₽</span></td>
+      </tr>
+      <tr class="total-row">
+        <td>التكلفة الإجمالية (<span class="ltr">COGS</span>) — المتوسط: 46k / 34k ₽</td>
+        <td><span class="ltr">39k – 53k ₽</span></td>
+        <td><span class="ltr">28k – 40k ₽</span></td>
+      </tr>
+      <tr>
+        <td>سعر البيع المرجعي (المتوسط المرجح <span class="ltr">125,000 ₽</span>)</td>
+        <td colspan="2"><strong><span class="ltr">89k ₽ (Lite) — 125k ₽ (Pro) — 149k ₽ (+تدريب)</span></strong></td>
+      </tr>
+      <tr class="total-row">
+        <td>هامش الربح الإجمالي (<span class="ltr">Gross Margin</span>)</td>
+        <td><span class="ltr">58% – 69%</span></td>
+        <td><span class="ltr">68% – 78%</span></td>
+      </tr>
+    </table>
+  </div>
+
+  <div>
+    <h3 style="margin-top:0;">ثانياً: توزيع المليون روبل (12 شهراً)</h3>
+    <table>
+      <tr>
+        <th>بند الصرف في ميزانية <span class="ltr">FASIE</span></th>
+        <th>المبلغ</th>
+        <th>النسبة</th>
+      </tr>
+      <tr>
+        <td>1. مكونات + 4 محطات <span class="ltr">Pilot</span> + <span class="ru">ЗИП</span></td>
+        <td><span class="ltr">240k ₽</span></td>
+        <td>24%</td>
+      </tr>
+      <tr>
+        <td>2. تصميم وتصنيع لوحة <span class="ltr">V5</span> لدى <span class="ru">Резонит</span></td>
+        <td><span class="ltr">140k ₽</span></td>
+        <td>14%</td>
+      </tr>
+      <tr>
+        <td>3. برمجيات <span class="ltr">Studio V4</span> + تغليف روسي + أمان</td>
+        <td><span class="ltr">220k ₽</span></td>
+        <td>22%</td>
+      </tr>
+      <tr>
+        <td>4. مكافآت الفريق الهندسي الأساسي</td>
+        <td><span class="ltr">180k ₽</span></td>
+        <td>18%</td>
+      </tr>
+      <tr>
+        <td>5. <span class="ru">ООО</span> + محاسبة إلزامية 12 شهراً + IP</td>
+        <td><span class="ltr">110k ₽</span></td>
+        <td>11%</td>
+      </tr>
+      <tr>
+        <td>6. الموقع الروسي (إلزامي) + منهج <span class="ru">УМК</span> + احتياط</td>
+        <td><span class="ltr">110k ₽</span></td>
+        <td>11%</td>
+      </tr>
+      <tr class="total-row">
+        <td>الإجمالي (منحة <span class="ru">Студенческий стартап</span>)</td>
+        <td class="nowrap"><span class="ltr">1,000k ₽</span></td>
+        <td>100%</td>
+      </tr>
+    </table>
+
+    <div class="chart-card" style="margin-top:2mm; padding:2.2mm 2.8mm;">
+      <div class="chart-title" style="font-size:8.4pt;">النسب على مقياس موحد (0 – 250k ₽ = 25%)</div>
+      <div class="hbar-axis compact">
+        <div></div>
+        <div class="hbar-axis-ticks"><span>0</span><span>125k</span><span>250k ₽</span></div>
+        <div></div>
+      </div>
+      <div class="hbar-list" style="gap:1.2mm;">
+        <div class="hbar-row compact"><div class="hbar-label">Pilot + مكونات</div><div class="hbar-track"><div class="hbar-fill" style="width:96%; background:#0f766e;"></div></div><div class="hbar-val">240k (24%)</div></div>
+        <div class="hbar-row compact"><div class="hbar-label">برمجيات Studio</div><div class="hbar-track"><div class="hbar-fill" style="width:88%; background:#2563eb;"></div></div><div class="hbar-val">220k (22%)</div></div>
+        <div class="hbar-row compact"><div class="hbar-label">مكافآت الفريق</div><div class="hbar-track"><div class="hbar-fill" style="width:72%; background:#6366f1;"></div></div><div class="hbar-val">180k (18%)</div></div>
+        <div class="hbar-row compact"><div class="hbar-label">لوحة V5 محلياً</div><div class="hbar-track"><div class="hbar-fill" style="width:56%; background:#f59e0b;"></div></div><div class="hbar-val">140k (14%)</div></div>
+        <div class="hbar-row compact"><div class="hbar-label">ООО + محاسبة + IP</div><div class="hbar-track"><div class="hbar-fill" style="width:44%; background:#dc2626;"></div></div><div class="hbar-val">110k (11%)</div></div>
+        <div class="hbar-row compact"><div class="hbar-label">موقع + منهج + احتياط</div><div class="hbar-track"><div class="hbar-fill" style="width:44%; background:#64748b;"></div></div><div class="hbar-val">110k (11%)</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3>ثالثاً: حجم الاستثمار المطلوب، نقطة التعادل، والعائد الاقتصادي المتوقع لـ 3 سنوات (افتراض تخطيطي متطابق)</h3>
+<p><strong>كمية الاستثمار المطلوب للانطلاق:</strong> (1) منحة <span class="ltr">1,000,000 ₽</span> تغطي الهندسة واللوحة و4 وحدات Pilot والحوكمة القانونية، و(2) <strong>رأس مال عامل دوّار بقيمة <span class="ltr">350k–500k ₽</span></strong> لشراء دفعات المكونات — يُغطى إما من دفعات مقدمة لعقود 44-ФЗ (30%–50%) أو من عائد أول 4–5 مبيعات دون حاجة لمستثمر مبكر يأخذ أسهماً. <strong>نقطة التعادل:</strong> معادلة <span class="ltr">Break-Even = Fixed OPEX / Contribution Margin</span> تعطي في السنة 1 (تكاليف ثابتة خارج المنحة <span class="ltr">~660k ₽</span>، هامش مساهمة <span class="ltr">~80k ₽</span>/محطة) تعادلاً عند <strong>~9 محطات/سنة</strong>؛ ومع توسع الفريق (<span class="ltr">OPEX ~3.0M ₽/سنة</span> في السنة 3) يصبح التعادل عند <strong>~36–39 محطة/سنة (~3/شهر)</strong>.</p>
+
+<table>
+  <tr>
+    <th>الخطة الأساسية لـ 3 سنوات (Base Case) — أرقام متطابقة</th>
+    <th>السنة 1 (2027 — مع المنحة)</th>
+    <th>السنة 2 (2028 — التوسع الجامعي)</th>
+    <th>السنة 3 (2029 — مع المدمجين)</th>
+  </tr>
+  <tr>
+    <td><strong>عدد المحطات المباعة</strong> (متوسط سعر المحطة <span class="ltr">125k ₽</span>)</td>
+    <td><strong>8 محطات</strong> (+4 Pilot بالمنحة)</td>
+    <td><strong>35 محطة</strong> (4–6 جامعات/مراكز)</td>
+    <td><strong>80 محطة</strong> (مباشر + 2–3 مدمجين)</td>
+  </tr>
+  <tr>
+    <td><strong>إجمالي الإيراد التشغيلي</strong> (مبيعات + 10% دعم/ЗИП)</td>
+    <td><span class="ltr">1,100,000 ₽</span></td>
+    <td><span class="ltr">4,812,500 ₽</span></td>
+    <td><span class="ltr">11,000,000 ₽</span></td>
+  </tr>
+  <tr>
+    <td><strong>تكلفة المبيعات المباشرة (<span class="ltr">COGS</span>)</strong> (40k → 34k → 31k ₽)</td>
+    <td><span class="ltr">-320,000 ₽</span></td>
+    <td><span class="ltr">-1,190,000 ₽</span></td>
+    <td><span class="ltr">-2,480,000 ₽</span></td>
+  </tr>
+  <tr>
+    <td><strong>عمولة القنوات والموزعين</strong> (0% ← 5% ← 10% من الإيراد)</td>
+    <td><span class="ltr">0 ₽</span></td>
+    <td><span class="ltr">-240,625 ₽</span></td>
+    <td><span class="ltr">-1,100,000 ₽</span></td>
+  </tr>
+  <tr>
+    <td><strong>المصاريف الثابتة (<span class="ltr">OPEX</span> خارج المنحة: رواتب/إيجار/شهادات/محاسبة)</strong></td>
+    <td><span class="ltr">-660,000 ₽</span></td>
+    <td><span class="ltr">-1,850,000 ₽</span></td>
+    <td><span class="ltr">-3,200,000 ₽</span></td>
+  </tr>
+  <tr>
+    <td><strong>ضريبة مبسطة (<span class="ru">УСН 6%</span> على الإيراد)</strong></td>
+    <td><span class="ltr">-66,000 ₽</span></td>
+    <td><span class="ltr">-288,750 ₽</span></td>
+    <td><span class="ltr">-660,000 ₽</span></td>
+  </tr>
+  <tr class="total-row">
+    <td>صافي الربح بعد الضرائب (تشغيلي)</td>
+    <td><strong><span class="ltr">+54,000 ₽</span></strong> (تعادل تشغيلي)</td>
+    <td><strong><span class="ltr">+1,243,125 ₽</span> (~25.8%)</strong></td>
+    <td><strong><span class="ltr">+3,560,000 ₽</span> (~32.4%)</strong></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <th>تحليل الحساسية للسنة 2 (2028)</th>
+    <th>المحطات</th>
+    <th>الإيراد (+10% دعم)</th>
+    <th>COGS + عمولات</th>
+    <th>OPEX الثابت</th>
+    <th>УСН 6%</th>
+    <th>صافي الربح بعد الضريبة</th>
+  </tr>
+  <tr>
+    <td><strong>سيناريو حذر (Conservative)</strong></td>
+    <td>12</td>
+    <td class="nowrap"><span class="ltr">1.65M ₽</span></td>
+    <td><span class="ltr">-0.46M ₽</span> (38k، بيع مباشر)</td>
+    <td class="nowrap"><span class="ltr">-0.78M ₽</span></td>
+    <td class="nowrap"><span class="ltr">-0.10M ₽</span></td>
+    <td><strong><span class="ltr">+0.31M ₽</span></strong> (بقاء ذاتي)</td>
+  </tr>
+  <tr>
+    <td><strong>سيناريو أساسي (Base Case)</strong></td>
+    <td>35</td>
+    <td class="nowrap"><span class="ltr">4.81M ₽</span></td>
+    <td><span class="ltr">-1.43M ₽</span> (34k + 5% عمولة)</td>
+    <td class="nowrap"><span class="ltr">-1.85M ₽</span></td>
+    <td class="nowrap"><span class="ltr">-0.29M ₽</span></td>
+    <td><strong><span class="ltr">+1.24M ₽</span></strong> (جاهز لـ Старт-1)</td>
+  </tr>
+  <tr>
+    <td><strong>سيناريو متفائل (Optimistic)</strong></td>
+    <td>75</td>
+    <td class="nowrap"><span class="ltr">10.31M ₽</span></td>
+    <td><span class="ltr">-3.43M ₽</span> (32k + 10% عمولة)</td>
+    <td class="nowrap"><span class="ltr">-2.95M ₽</span></td>
+    <td class="nowrap"><span class="ltr">-0.62M ₽</span></td>
+    <td><strong><span class="ltr">+3.31M ₽</span></strong> (توسع إقليمي)</td>
+  </tr>
+</table>
+<p class="small"><strong>العائد الاقتصادي للعميل وللدولة (<span class="ltr">ROI</span>):</strong> (1) للجامعة المشتريّة: 4 محطات بـ <span class="ltr">500k ₽</span> تسترد قيمتها خلال فصل دراسي واحد عبر دورة <span class="ru">ДПО</span> لـ 20 متدرباً × <span class="ltr">25k ₽</span> = <span class="ltr">500k ₽</span> إيراد. (2) لـ <span class="ru">ФСИ</span>: منحة مليون روبل تولّد ~<span class="ltr">16.9M ₽</span> إيرادات تراكمية خلال 3 سنوات (رافعة ×17) وتوفر ~50%–70% من ميزانية استيراد معامل الـ AI.</p>
+
+<!-- ==================== SECTION 6: PERSUADING MISIS DIRECTOR ==================== -->
+<h2>6. إقناع رئيس معهد البرمجة والذكاء الاصطناعي بجامعة МИСИС (وكيف يربح منك)</h2>
+<p>ملاحظة رئيس المعهد — <em>«يجب أن تكون الأجهزة مجربة، والجامعات لا تشتري أجهزة بايظة تظل معطلة»</em> — هي خريطة مخاوفه الإدارية: أي مدير معهد يخشى المساءلة المالية (<span class="ru">44-ФЗ / КРУ</span>) أو تكدس خردة صينية مغلقة المصدر. لذلك، <strong>لا تبع له جهازاً اليوم — بع له «بروتوكول اختبار قبول مجاني 30 يوماً (<span class="ru">Пилотная апробация</span>)»</strong>:</p>
+<ol>
+  <li><strong>إزالة 100% من مخاطرته المالية:</strong> تضع محطة ROBOI داخل المعمل الذي منحكم إياه لمدة 30 يوماً <strong>دون أن يدفع المعهد روبلاً واحداً</strong>.</li>
+  <li><strong>معايير قبول صارمة ومكتوبة (<span class="ru">Чек-лист приемки</span>):</strong> (أ) تشغيل 100 دورة Pick-and-Place متصلة بجهد 12V مستقر وتسجيل حرارة المواتير، (ب) قدرة طالب جديد على معايرة وتشغيل الذراع عبر <span class="ltr">Studio V4</span> في أقل من <strong>10 دقائق</strong>، (ج) اختبار زر التوقف الطارئ (<span class="ltr">E-Stop</span>) وحدود الحركة الآمنة.</li>
+  <li><strong>ما الذي تطلبه منه اليوم فقط:</strong> توقيع <strong>خطاب اهتمام بالاختبار (<span class="ru">Письмо о заинтересованности в апробации</span>)</strong> لملف <span class="ltr">FASIE</span>، ينص على أن المعهد مهتم باختبار 2–4 محطات حال فوز المنحة، وأن قرار الشراء مستقبلاً مشروط بنجاح اختبار الـ 30 يوماً (قانوني 100% ولا يورطه بالتزام شراء مسبق).</li>
+</ol>
+
+<div class="box notice">
+  <strong>تحذير تفاوضي قاطع:</strong> لا تعرض أبداً على رئيس المعهد نسبة أرباح شخصية أو عمولة (هذا يعد رشوة موظف عام في روسيا). قدّم له <strong>العوائد المؤسسية والمهنية المشروعة التي تجعله يربح مالياً وتقييمياً أمام إدارة МИСИС والوزارة:</strong>
+</div>
+
+<table>
+  <tr>
+    <th>مكسب رئيس المعهد والمعهد</th>
+    <th>كيف يتحقق عملياً عبر ROBOI EduLab؟</th>
+  </tr>
+  <tr>
+    <td><strong>1. أرباح مالية مباشرة للمعهد عبر دورات <span class="ru">ДПО</span></strong></td>
+    <td>تشغيل 5–10 محطات في إطلاق <strong>دورات تعليم إضافي مدفوعة (<span class="ru">ДПО / Повышение квалификации</span>)</strong> للشركات والطلاب في موسكو بمجال Physical AI — تدر دخلاً قانونياً مباشراً للمعهد يغطي تكلفة المعمل خلال 1–2 فصل دراسي.</td>
+  </tr>
+  <tr>
+    <td><strong>2. مؤشرات البحث وبراءات الاختراع (<span class="ru">ВАК / Scopus / РИД</span>)</strong></td>
+    <td>منصة مفتوحة تنتج بيانات <span class="ltr">Parquet + Video</span> وتجارب <span class="ltr">ACT</span> حقيقية، ما يولد <strong>أوراقاً بحثية مشتركة و<span class="ru">РИД в Роспатенте</span></strong> باسم المعهد — وهي أهم مؤشرات KPI لتقييم مدير المعهد سنوياً.</td>
+  </tr>
+  <tr>
+    <td><strong>3. مضاعفة طاقة المعمل بميزانية محدودة</strong></td>
+    <td>عقد مباشر واحد (<span class="ru">ст. 93 44-ФЗ</span>، <span class="ltr">≤600k ₽</span>) يشتري للمعهد <strong>4–5 محطات</strong> لـ 10–15 طالباً بدلاً من كوبوت مستورد واحد بـ <span class="ltr">400k–1.2M ₽</span>.</td>
+  </tr>
+  <tr>
+    <td><strong>4. واجهة إعلامية للمعهد ومشاريع «Приоритет-2030»</strong></td>
+    <td>إبراز المشروع في المؤتمرات و<span class="ltr">Student Startup</span> كقصة نجاح خرجت من معمل المعهد.</td>
+  </tr>
+</table>
+
+<div class="ru-box">
+  <strong>مسودة كلامك بالروسية في اجتماع الـ 15 دقيقة مع رئيس المعهد:</strong><br>
+  «Уважаемый [Имя Отчество], я полностью согласен с Вашим требованием: университет не должен закупать сырое оборудование, которое потом пылится в шкафу. Поэтому я НЕ прошу сейчас о закупке. Мы уже довели платформу ROBOI (SO-101 Studio V4 + бесконтактный магнитный лидер + 50 записанных эпизодов и обученная нейросеть ACT) до рабочего лабораторного образца. Предлагаю формат <strong>30-дневной совместной пилотной апробации без оплаты</strong> прямо здесь, в выделенной Вами лаборатории, по строгому чек-листу из 5 показателей надежности и безопасности. Для заявки в ФСИ «Студенческий стартап» (до 1 декабря) мне нужно только <strong>письмо о заинтересованности в тестировании</strong>. А когда стенды пройдут проверку, институт получит не только отечественную базу для ВАК-публикаций и РИД, но и готовую учебную линейку для платных курсов ДПО и олимпиад — по цене 4–5 рабочих постов вместо одного импортного кобота.»
+</div>
+
+<!-- ==================== SECTION 7: CONFERENCE, TEAM & INVESTORS ==================== -->
+<h2>7. خطة مؤتمر الـ AI بجامعة МИСИС، إثبات الفريق، وجذب المستثمرين (دون كسر الـ 51%)</h2>
+<div class="box info">
+  <strong>تنبيه شفاف حول فعاليات МИСИС المؤكدة:</strong> بالبحث في الجدول المعلن، تم التحقق من حدثين مؤكدين في МИСИС: (1) <strong><span class="ru">MISIS Business Forum 2026</span> يوم 30 نوفمبر 2026</strong> (بجلسة <span class="ru">питч-сессия</span> للمشاريع الناشئة في المبنى T / Медиацентр)، و(2) <strong>المؤتمر السنوي المفتوح لمعهد <span class="ru">ИСП РАН</span> داخل <span class="ru">НИТУ МИСИС</span> يومي 9–11 ديسمبر 2026</strong> (بمحاور الذكاء الاصطناعي والتعليم). أما اسم مؤتمر واحد متنقل بين سيتشينوف وميسيس فلم يرد مطابقاً حرفياً في البحث المفتوح؛ غير أن بروتوكول العرض الحي التالي ينجح في أي من هذه الفعاليات.
+</div>
+
+<div class="grid-2" style="break-inside: auto;">
+  <div>
+    <h3 style="margin-top:0;">بروتوكول الطاولة في المؤتمر (3 خطوات)</h3>
+    <ul>
+      <li><strong>عرض حي ثلاثي الطبقات:</strong> (1) تحريك القائد المغناطيسي <span class="ltr">AS5600</span> أمام الحضور، (2) شاشة <span class="ltr">Studio V4</span> تعرض الكاميرتين أثناء <strong>تشغيل ACT ذاتياً</strong>، (3) لوحة مقارنة السعر والتوطين (<span class="ltr">89k–149k ₽</span> vs <span class="ltr">220k–474k ₽</span>).</li>
+      <li><strong>ورقة <span class="ltr">1-Pager</span> + <span class="ltr">QR Code</span>:</strong> 40 نسخة مطبوعة مع رابط Telegram وفيديو Demo ونموذج طلب تجربة.</li>
+      <li><strong>قاعدة الـ 48 ساعة:</strong> لا تطلب شيكاً على الطاولة؛ اقفل موعد مكالمة/اجتماع معمل خلال 48 ساعة مع تصنيف العميل/المستثمر.</li>
+    </ul>
+
+    <h3>هيكل الفريق القادر على بناء شركة (كيف تقنع المستثمر بفريقك؟)</h3>
+    <table>
+      <tr>
+        <th>الدور الأساسي</th>
+        <th>المسؤولية والـ KPI</th>
+      </tr>
+      <tr>
+        <td><strong>المؤسس والمدير العام (<span class="ltr">≥51%</span>)</strong> — فتحي</td>
+        <td>المعمارية الكاملة، علاقات МИСИС، مبيعات <span class="ltr">B2G/B2B</span>، وحوكمة <span class="ltr">FASIE</span>.</td>
+      </tr>
+      <tr>
+        <td><strong>مهندس إلكترونيات وEmbedded</strong> (طالب/خريج МИСИС)</td>
+        <td>تصميم <span class="ltr">V5 PCB</span>، اختبارات <span class="ltr">Резонит</span>، ودمج <span class="ltr">ESP32-C3 + AS5600</span>.</td>
+      </tr>
+      <tr>
+        <td><strong>مهندس Physical AI وCV</strong></td>
+        <td>خطوط <span class="ltr">ACT / Diffusion</span>، تغليف <span class="ltr">Studio V4</span>، ومنهج <span class="ru">УМК</span>.</td>
+      </tr>
+      <tr>
+        <td><strong>تجميع وميكانيكا ومبيعات</strong> (جزئي / <span class="ru">ГПХ</span>)</td>
+        <td>طباعة <span class="ltr">PETG-CF</span>، اختبار حرق 24 ساعة، ومتابعة الـ <span class="ltr">50</span> حساباً تعليمياً.</td>
+      </tr>
+    </table>
+    <p class="small">ملاحظة شفافية: حدّد بالأسماء الحقيقية في استمارة <span class="ltr">FASIE</span> من يعمل معك فعلاً اليوم (بعقود <span class="ru">ГПХ</span> أو شراكة لاحقة ≤49% بعد إغلاق التزامات المنحة).</p>
+  </div>
+
+  <div>
+    <h3 style="margin-top:0;">سلم الاستثمار والتمويل (حماية شرط ≥51%)</h3>
+    <table>
+      <tr>
+        <th>المرحلة</th>
+        <th>المصدر الأنسب في روسيا</th>
+        <th>المبلغ والحصص</th>
+      </tr>
+      <tr>
+        <td><strong>1. الآن (ديسمبر 2026)</strong></td>
+        <td>منحة <span class="ru">ФСИ «Студенческий стартап»</span></td>
+        <td><strong><span class="ltr">1,000k ₽</span></strong> (0% تخفيف؛ حصتك <strong>≥51%</strong>).</td>
+      </tr>
+      <tr>
+        <td><strong>2. أشهر 3–9 (2027)</strong></td>
+        <td>مبيعات <span class="ltr">Paid Pilots</span> (<span class="ru">ст. 93 44-ФЗ</span>)</td>
+        <td><strong><span class="ltr">400k–1.2M ₽</span></strong> عقود مباشرة؛ دعم معمل МИСИС بلا أسهم.</td>
+      </tr>
+      <tr>
+        <td><strong>3. أشهر 9–18</strong></td>
+        <td>منحة <strong><span class="ru">ФСИ «Старт-1»</span></strong> + <strong><span class="ru">Сколково</span></strong></td>
+        <td><strong>حتى <span class="ltr">5,000k ₽</span></strong> (0% تخفيف، 0% تمويل مشترك إلزامي).</td>
+      </tr>
+      <tr>
+        <td><strong>4. بعد 15–25 عميلاً</strong></td>
+        <td>مستثمر ملاك (<span class="ru">Бизнес-ангел</span>)</td>
+        <td><strong><span class="ltr">5M–15M ₽</span></strong> مقابل <span class="ltr">10%–18%</span> فقط (أو قرض قابل للتحويل).</td>
+      </tr>
+    </table>
+
+    <h3>أصعب 4 أسئلة من اللجنة والمستثمرين وإجاباتها</h3>
+    <table>
+      <tr>
+        <th>السؤال</th>
+        <th>الإجابة الحاسمة</th>
+      </tr>
+      <tr>
+        <td>«SO-101 موجود على GitHub!»</td>
+        <td>«نحن نبيع منظومة جامعية موطّنة (<span class="ltr">AS5600 Leader + V5 PCB + Studio V4 + УМК 10 Labs</span> + ضمان 48 ساعة)، لا ملفات STL.»</td>
+      </tr>
+      <tr>
+        <td>«هل بعتم وحدات؟»</td>
+        <td>«نحن في <span class="ltr">TRL 4–5</span> بـ 50 حلقة و20/20 اختبار <span class="ltr">pytest</span>، ونطلق تجربة 30 يوماً بـ МИСИС ومعنا خطابات <span class="ltr">LOI</span>.»</td>
+      </tr>
+      <tr>
+        <td>«ماذا لو فشل الـ ACT؟»</td>
+        <td>«7 معامل تعمل بدون الشبكة العصبية (حساسات، كينماتيكا، CV، Teleop)، و3 معامل للتعلم بالمحاكاة.»</td>
+      </tr>
+      <tr>
+        <td>«لماذا لا تشتري الجامعة من AliExpress؟»</td>
+        <td>«يُحظر عليها التعاقد الخارجي غير الموثق بموجب <span class="ru">44-ФЗ</span> و<span class="ru">ПП РФ № 1875</span> وتحتاج فاتورة رسمية وضماناً.»</td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== SECTION 8: MARKETING & 7-DAY SPRINT ==================== -->
+<h2>8. التسويق والمبيعات (قمع 90 يوماً) + خطة الطوارئ للـ 7 أيام حتى 1 ديسمبر</h2>
+<div class="grid-4">
+  <div class="kpi">
+    <strong>50 جهة</strong>
+    <span class="kpi-desc">معاهد AI، كليات ميكاترونكس، مراكز <span class="ru">Кванториум / IT-куб</span> بموسكو والأقاليم</span>
+  </div>
+  <div class="kpi blue">
+    <strong>20 مقابلة</strong>
+    <span class="kpi-desc">اكتشاف ميزانية الشراء (<span class="ltr">≤600k ₽</span>) ومشاكل الأجهزة الحالية</span>
+  </div>
+  <div class="kpi amber">
+    <strong>8 عروض Demo</strong>
+    <span class="kpi-desc">عرض حي أو عن بُعد بقياس زمن التشغيل (<span class="ltr">&lt;10</span> دقائق)</span>
+  </div>
+  <div class="kpi">
+    <strong><span class="ltr">3 LOI → 1–2 Paid</span></strong>
+    <span class="kpi-desc">تحويل خطابات الاهتمام لعقود مباشرة عبر <span class="ru">ЕАТ «Берёзка»</span></span>
+  </div>
+</div>
+
+<p><strong>القنوات الأربع المرتبة حسب سرعة التحصيل:</strong> (1) <strong>البيع المباشر للجامعات</strong> عبر نموذج <span class="ltr">Pilot 30d → Contract ≤600k ₽</span> (4–5 محطات بعقد واحد)، (2) <strong>مدمجو التجهيزات المدرسية (<span class="ru">Системные интеграторы</span>)</strong> بهامش موزع <span class="ltr">15%–20%</span> لتوريد «Точка роста» و«Кванториум» بعد شهادة <span class="ru">ТР ТС</span>، (3) <strong>المدارس التقنية الخاصة ومراكز الأولمبيادات (<span class="ru">Лицеи / НТИ / Сириус</span>)</strong> بتعاقد B2B سريع، و(4) <strong>مقالات هندسية موثقة على Habr.com وTelegram</strong> تجذب رؤساء المعامل والمستثمرين مجاناً.</p>
+
+<table style="font-size:7.6pt; margin-bottom:1.5mm;">
+  <tr>
+    <th>اليوم</th>
+    <th>المهام التنفيذية الإلزامية (7-Day Sprint)</th>
+    <th>المخرج المطلوب بنهاية اليوم</th>
+  </tr>
+  <tr>
+    <td><strong>اليوم 1 (23.11)</strong></td>
+    <td>فتح الطلب على <span class="ltr">online.fasie.ru</span>؛ استخراج <span class="ru">справка об обучении</span> من МИСИС وفحص الترجمة الموثقة للجواز والإقامة/التسجيل.</td>
+    <td>ملف الوثائق جاهز + مسودة الطلب مفتوحة</td>
+  </tr>
+  <tr>
+    <td><strong>اليوم 2 (24.11)</strong></td>
+    <td>تصوير <strong>فيديو Demo حقيقي (5 دقائق)</strong>: تشغيل <span class="ltr">Studio V4</span>، تحريك <span class="ltr">AS5600 Leader</span>، التقاط جسم بالـ <span class="ltr">ACT</span> بالكاميرتين، واختبار <span class="ltr">E-Stop</span>.</td>
+    <td>رابط فيديو + لقطات حقيقية للعرض</td>
+  </tr>
+  <tr>
+    <td><strong>اليوم 3 (25.11)</strong></td>
+    <td>اجتماع الـ 15 دقيقة مع رئيس معهد البرمجة والـ AI بـ МИСИС (خطاب <span class="ru">Письмо о заинтересованности в апробации</span>).</td>
+    <td>موافقة وخطاب دعم/تجربة من المعهد</td>
+  </tr>
+  <tr>
+    <td><strong>اليوم 4 (26.11)</strong></td>
+    <td>إجراء 8–10 مقابلات قصيرة مع مدرسين ومراكز STEM + جمع <strong>2–3 خطابات اهتمام (<span class="ru">LOI</span>)</strong> موقعة.</td>
+    <td>سجل المقابلات + 2–3 خطابات <span class="ltr">LOI</span></td>
+  </tr>
+  <tr>
+    <td><strong>اليوم 5 (27.11)</strong></td>
+    <td>نشر صفحة هبوط روسية (<span class="ltr">Tilda / GitHub Pages</span>) + جمع عروض أسعار مكتوبة من Ozon و<span class="ru">Резонит</span> لدعم الميزانية.</td>
+    <td>رابط الموقع + لقطات أسعار BOM</td>
+  </tr>
+  <tr>
+    <td><strong>اليوم 6 (28–29.11)</strong></td>
+    <td>تعبئة استمارة <span class="ltr">online.fasie.ru</span> بالروسية + تجهيز عرض 10 شرائح PDF موحد للمنحة والمؤتمر.</td>
+    <td>مسودة مكتملة 100% ومراجعة لغوياً</td>
+  </tr>
+  <tr>
+    <td><strong>اليوم 7 (30.11)</strong></td>
+    <td><strong>الإرسال النهائي للطلب قبل 18:00 يوم 30 نوفمبر</strong> (قبل إغلاق 1 ديسمبر 10:00 MSK) + المشاركة في <span class="ru">MISIS Business Forum</span>.</td>
+    <td>إيصال تقديم <span class="ltr">FASIE</span> + جهات اتصال الفورم</td>
+  </tr>
+</table>
+
+<!-- ==================== SECTION 9: PITCH DECK, FASIE TEXT, RISKS & SOURCES ==================== -->
+<h2 style="margin-top:2.5mm;">9. هيكل العرض (10 شرائح)، نصوص استمارة FASIE بالروسية، وسجل المخاطر والمصادر</h2>
+<p style="margin-bottom:1.5mm;"><strong>هيكل العرض (10 شرائح جاهزة للبناء):</strong> (1) الغلاف وROBOI EduLab، (2) المشكلة (اعتماد +88% على الاستيراد وغلاء المنافسين 220k–474k ₽)، (3) الحل والابتكار المحلي ذو الـ 4 أصول، (4) أدلة الجاهزية الحالية (<span class="ltr">TRL 4–5</span>: 20/20 <span class="ltr">pytest</span>، 50 حلقة، نموذج <span class="ltr">ACT</span>، فيديو Demo)، (5) السوق 14 مليار ₽ و<span class="ru">318-ФЗ / ПП РФ № 1875</span>، (6) المقارنة التنافسية ومستويات المدارس والجامعات، (7) الوحدة الاقتصادية (COGS 28k–40k ₽، هامش 68%–78%)، (8) التحقق الميداني وقمع المبيعات، (9) خارطة الـ 12 شهراً وتوزيع المليون روبل، (10) الفريق (بقيادة المؤسس ≥51%) والمطلوب الآن.</p>
+
+<div class="ru-box">
+  <strong>مرجع جاهز للنسخ في استمارة online.fasie.ru (بالروسية الأكاديمية):</strong><br>
+  <strong>Название проекта:</strong> Разработка и локализация учебно-исследовательского робототехнического комплекса «ROBOI EduLab» для обучения физическому искусственному интеллекту (Physical AI) и имитационному обучению.<br>
+  <strong>Направление:</strong> Н4 (Новые приборы и интеллектуальные производственные технологии).<br>
+  <strong>Научно-техническая новизна:</strong> Проект предлагает не сборку готового конструктора, а создание локализованного в РФ программно-аппаратного комплекса: (1) бесконтактного магнитного задающего манипулятора на базе 12-битных датчиков AS5600 и фильтрации OneEuroFilter, исключающего механический износ при обучении; (2) отечественной платы управления V5 (12V Half-Duplex TTL, защита от перегрузки и аппаратный Emergency Stop) для контрактного SMT-производства на мощностях РФ (ООО «Резонит» и аналоги); (3) отечественного ПО «SO-101 Studio V4» с автоконфигурацией оборудования, сбором мультимодальных датасетов и инференсом нейросетевых политик ACT на частоте до 60 Гц; (4) комплекта из 10 лабораторных работ по ФГОС ВО.<br>
+  <strong>Текущий задел (TRL 4–5):</strong> Создан действующий лабораторный прототип 6-DOF манипулятора, разработано ПО SO-101 Studio V4 (20/20 автотестов pytest пройдены), собран датасет из 50 демонстрационных эпизодов (19 091 кадр с двух камер), обучена нейросетевая политика ACT (20 000 шагов).<br>
+  <strong>Перспективы коммерциализации:</strong> Целевые клиенты — инженерные институты вузов, центры «Кванториум», «IT-куб» и технопарки. Расчетная цена станции (89–149 тыс. ₽) в 2–3 раза ниже зарубежных и промышленных аналогов (220–474 тыс. ₽), что позволяет вузам приобретать по 4–5 комплексов в рамках одного прямого контракта до 600 тыс. ₽ по п. 4, 5 ч. 1 ст. 93 44-ФЗ.
+</div>
+
+<table style="margin-bottom:1.5mm;">
+  <tr>
+    <th>الخطر</th>
+    <th>الشدة</th>
+    <th>آلية التخفيف الإلزامية</th>
+  </tr>
+  <tr>
+    <td><strong>تولي الطالب الأجنبي المحاسبة بنفسه في الـ <span class="ru">ООО</span></strong></td>
+    <td><span class="tag tag-bad">حرج (800k–1M ₽)</span></td>
+    <td>الالتزام التام بـ <span class="ru">ФЗ-115 / ФЗ-402</span> والتعاقد مع محاسب خارجي منذ اليوم الأول لتأسيس الشركة.</td>
+  </tr>
+  <tr>
+    <td><strong>التنازل عن <span class="ltr">&gt;49%</span> لمستثمر أو شريك مبكر</strong></td>
+    <td><span class="tag tag-bad">حرج (سقوط المنحة)</span></td>
+    <td>الحفاظ على <span class="ltr">≥51%</span> للمؤسس كمدير عام طوال فترة المنحة؛ استخدام عقود <span class="ltr">Pilot</span> أو قروض قابلة للتحويل.</td>
+  </tr>
+  <tr>
+    <td><strong>رفض المحكمين بدعوى تشابه SO-101 مفتوح المصدر</strong></td>
+    <td><span class="tag tag-warn">مرتفع</span></td>
+    <td>إبراز الأصول الأربعة الموطّنة (<span class="ltr">AS5600 Leader</span> + لوحة <span class="ltr">V5</span> + <span class="ltr">Studio V4</span> + منهج <span class="ru">ФГОС ВО</span>) وتسجيل البرامج في <span class="ru">Роспатент</span>.</td>
+  </tr>
+  <tr>
+    <td><strong>تلف سيرفوهات <span class="ltr">STS3215</span> أو بطء <span class="ru">44-ФЗ</span></strong></td>
+    <td><span class="tag tag-blue">متوسط</span></td>
+    <td>اختبار حرق 24 ساعة + مخزون +20% قطع غيار + <span class="ltr">E-Stop</span>، والبدء بعقود التعاقد المباشر <span class="ltr">≤600k ₽</span> (<span class="ru">ст. 93</span>).</td>
+  </tr>
+</table>
+
+<h3 style="margin:2mm 0 1mm;">المصادر الموثقة وحدود الاعتماد (تمت مراجعتها بتاريخ 23 نوفمبر 2026)</h3>
+<ol class="source" style="margin-top:0.5mm;">
+  <li><strong>منحة Студенческий стартап (الموجة 8: <span class="ltr">29.10–01.12.2026</span>) وСтарт-1:</strong> <span class="ltr">fasie.ru/programs/programma-studstartup/</span> و<span class="ltr">online.fasie.ru</span> (أهلية الطلاب الأجانب، شرط <span class="ltr">≥51%</span>، واستثناء عمر الشركة 3 سنوات في Старт-1).</li>
+  <li><strong>سوابق الفائزين في الروبوتات والـ AI:</strong> نتائج <span class="ru">ФСИ</span> و<span class="ru">misis.ru</span> (<span class="ru">Василий Яндараев</span>، <span class="ru">Abi2bot</span> في <span class="ru">НИТУ МИСИС</span>؛ <span class="ru">Владимир Добровольский</span> في <span class="ru">СарФТИ МИФИ</span> 2026؛ <span class="ru">Роман Ловчев</span>).</li>
+  <li><strong>القوانين واللوائح الروسية:</strong> <span class="ru">№ 115-ФЗ (п. 3 ст. 14)</span>، <span class="ru">№ 402-ФЗ (ч. 3 ст. 7)</span>، <span class="ru">КоАП РФ (ч. 1 ст. 18.17)</span>؛ وقوانين المشتريات <span class="ru">№ 318-ФЗ</span>، <span class="ru">ПП РФ № 1875</span> (<span class="ltr">ОКПД 2 32.99.53</span>)، <span class="ru">ПП РФ № 719</span>، و<span class="ru">п. 4, 5 ч. 1 ст. 93 44-ФЗ</span>.</li>
+  <li><strong>السوق والفعاليات:</strong> بيانات سوق الروبوتات التعليمية (~14 млрд ₽، حصة المحلي ≤12% عبر <span class="ru">Минпромторг / АИДТ / Forbes</span>)، فعاليات <span class="ru">MISIS Business Forum (30.11.2026)</span> و<span class="ru">ИСП РАН (09–11.12.2026)</span>، وأسعار Ozon والمنافسين (<span class="ru">Dobot, myCobot, Promobot M Edu, Hobots D</span>).</li>
+  <li><strong>التدقيق المباشر في مستودع <span class="ltr">d:\projekt\ARM</span>:</strong> <span class="ltr">v4/tests/test_v4_studio.py</span> (20 passed)، <span class="ltr">v4/v4_studio.log</span> (21.11.2026)، <span class="ltr">V3/datasets/so101_pick_place/meta/info.json</span> (50 ep / 19,091 fr)، <span class="ltr">V3/outputs/train/act_4090/</span> (<span class="ltr">206.7 MB</span>)، <span class="ltr">V3/web/server.py</span>، <span class="ltr">incoder arm/test2/</span>، و<span class="ltr">V1/PCB/V4/V4_drc.rpt</span> (339 DRC).</li>
+</ol>
+
+</body>
+</html>

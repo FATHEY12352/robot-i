@@ -11,7 +11,7 @@ import argparse
 import serial
 from typing import Optional, List, Dict
 
-PORT = "COM38"
+PORT = "COM43"
 BAUD = 1000000
 
 def checksum(body: list) -> int:

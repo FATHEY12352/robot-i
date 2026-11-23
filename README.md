@@ -11,7 +11,7 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-CUDA%20Accelerated-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![LeRobot](https://img.shields.io/badge/HuggingFace-LeRobot%20v0.7.0+-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)](https://github.com/huggingface/lerobot)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Raspberry%20Pi-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#)
-[![Studio](https://img.shields.io/badge/Software-SO--101%20Studio%20V4-10B981?style=for-the-badge)](#)
+[![Studio](https://img.shields.io/badge/Software-SO--101%20Studio%20V5-10B981?style=for-the-badge)](#)
 
 [Overview](#-overview) • [Live Demo](#-autonomous-ai-in-action) • [Hardware Specs](#-hardware-specifications) • [Quick Start](#-out-of-the-box-quick-start) • [Architecture](#-system-architecture) • [Versions](#-repository-structure)
 
@@ -125,7 +125,10 @@ cd robot-i/v4
 
 | Folder | Description |
 | :--- | :--- |
-| **`v4/`** | **Current Flagship Release — SO-101 Studio V4** (GUI App, 1-Click Bootstrappers, Hardware Wizard, Cloud Packager & Docs) |
+| **`v5/`** | **Latest Flagship Release — SO-101 Studio V5** (Ultra-lightweight GUI, Feetech FD Diagnostics & Telemetry Dashboard, AS5600 Magnetic Encoder Leader, 1-to-1 & 1-to-2 Teleop, ACT AI & 1-Click Launchers) |
+| **`v4/`** | **SO-101 Studio V4** (Desktop GUI, Hardware Wizard, Cloud Packager & Docs) |
+| **`DOS/`** | **Student Startup 2026 Feasibility Dossier & Grant Application PDF** |
+| **`incoder arm/`** | **Contactless Magnetic Encoder Leader Firmware (`ESP32-C3 + AS5600`)** |
 | **`V3/`** | Optimized CLI pipeline with `TF32` ACT training configurations and `60 Hz` rollout benchmarks |
 | **`V2/`** | Core LeRobot v0.7.0+ integration, dual-camera calibration, and initial policy inference scripts |
 | **`V1/` & `V1 Amazing Hand/`** | Early mechanical prototypes, kinematic studies, and custom end-effector R&D |

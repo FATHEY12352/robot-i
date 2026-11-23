@@ -12,7 +12,10 @@ import shutil
 import shlex
 import subprocess
 import sys
+import tempfile
 import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -141,6 +144,8 @@ class ProcessRunner:
         push_to_hub: bool = False,
         display_data: bool = False,
         resume: bool = False,
+        episode_time_s: int = 20,
+        reset_time_s: int = 5,
     ) -> List[str]:
         """
         Builds lerobot-record command.
@@ -175,6 +180,8 @@ class ProcessRunner:
             f"--dataset.single_task={single_task}",
             f"--dataset.root={Path(dataset_root).as_posix()}",
             f"--dataset.num_episodes={num_episodes}",
+            f"--dataset.episode_time_s={max(1, int(episode_time_s))}",
+            f"--dataset.reset_time_s={max(0, int(reset_time_s))}",
             f"--dataset.push_to_hub={'true' if push_to_hub else 'false'}",
             f"--display_data={'true' if display_data else 'false'}",
         ]
@@ -219,25 +226,49 @@ class ProcessRunner:
     # 3. Train Command Builder (TF32 Enabled, AMP Disabled for ACT)
     # -------------------------------------------------------------------------
 
+    @staticmethod
+    def recommended_training_steps(num_episodes: int) -> int:
+        """Return the requested bounded step recommendation for dataset size."""
+        episode_count = max(0, int(num_episodes))
+        return max(8000, min(25000, episode_count * 350))
+
+    @staticmethod
+    def default_num_workers(os_name: Optional[str] = None) -> int:
+        """Avoid multiprocessing spawn stalls on Windows; use four workers elsewhere."""
+        return 0 if (os_name or os.name) == "nt" else 4
+
     def build_train_command(
         self,
         dataset_root: Optional[Path | str] = None,
         repo_id: str = "voidstore/so101_pick_place",
         output_dir: Optional[Path | str] = None,
         batch_size: int = 8,
-        steps: int = 20000,
+        steps: Optional[int] = None,
         save_freq: int = 5000,
         log_freq: int = 100,
         policy_type: str = "act",
         use_amp: bool = False,
         resume: bool = False,
+        num_episodes: Optional[int] = None,
+        num_workers: Optional[int] = None,
     ) -> List[str]:
         """
-        Builds ACT policy training command using train_act_wrapper.py to guarantee TF32 precision
-        and disable AMP to prevent NaN loss explosions.
+        Build a fast, deterministic ACT command.
+
+        When an episode count is known, use the bounded recommendation
+        max(8000, min(25000, num_episodes * 350)); zero episodes resolves to the minimum.
+        Windows uses zero workers to avoid spawn stalls; Linux uses four.
         """
         py_bin = self.get_python_exe()
         wrapper_path = self.root_dir / "core" / "train_act_wrapper.py"
+        if steps is None:
+            steps = self.recommended_training_steps(num_episodes or 0)
+        workers = int(num_workers) if num_workers is not None else self.default_num_workers()
+        workers = max(0, workers)
+        batch_size = max(1, int(batch_size))
+        steps = max(1, int(steps))
+        save_freq = max(1, int(save_freq))
+        log_freq = max(1, int(log_freq))
 
         if dataset_root is None:
             dataset_root = self.root_dir / "datasets" / Path(repo_id).name
@@ -259,6 +290,7 @@ class ProcessRunner:
             f"--output_dir={Path(output_dir).as_posix()}",
             f"--job_name={policy_type}_{Path(repo_id).name}",
             f"--batch_size={batch_size}",
+            f"--num_workers={workers}",
             f"--steps={steps}",
             f"--save_freq={save_freq}",
             f"--log_freq={log_freq}",
@@ -335,36 +367,91 @@ class ProcessRunner:
     # 5. Process Execution & Management
     # -------------------------------------------------------------------------
 
-    def run_command_in_terminal(self, cmd_args: List[str], window_title: str = "SO-101 Studio V4") -> subprocess.Popen:
+    def run_command_in_terminal(
+        self,
+        cmd_args: List[str],
+        window_title: str = "SO-101 Studio V4",
+        on_finished: Optional[Callable[[int], None]] = None,
+    ) -> subprocess.Popen:
         """
-        Launches command in a standalone terminal window for interactive terminal display.
-        On Windows: launches with CREATE_NEW_CONSOLE and cmd.exe /k to keep process tracked.
-        On Linux: launches x-terminal-emulator or bash.
+        Launch an interactive command and monitor it without blocking the GUI.
+        The watcher polls every 300ms so completion callbacks are prompt.
         """
         self.logger.info(f"Launching in terminal: {' '.join(cmd_args)}")
 
         if platform.system() == "Windows":
-            cmd_line = subprocess.list2cmdline(cmd_args)
-            win_args = ["cmd.exe", "/k", f"title {window_title} && {cmd_line}"]
-            proc = subprocess.Popen(win_args, creationflags=subprocess.CREATE_NEW_CONSOLE)
-            with self._proc_lock:
-                self._active_processes.append(proc)
-            return proc
+            # Keep the console open, but publish the child exit code immediately for auto-advance.
+            completion_file = Path(tempfile.gettempdir()) / f"so101-v4-{uuid.uuid4().hex}.exit"
+            launcher_code = (
+                "import subprocess, sys; from pathlib import Path; "
+                "sentinel = Path(sys.argv[1]); result = subprocess.run(sys.argv[2:]); "
+                "print('\\nProcess exited with code', result.returncode); "
+                "sentinel.write_text(str(result.returncode), encoding='utf-8'); "
+                "input('\\nPress Enter to close this window...')"
+            )
+            launcher_args = [self.get_python_exe(), "-c", launcher_code, str(completion_file), *cmd_args]
+            proc = subprocess.Popen(launcher_args, creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
-            # Linux fallback
+            # Keep tracking the actual CLI child even when the terminal frontend detaches.
+            completion_file = Path(tempfile.gettempdir()) / f"so101-v4-{uuid.uuid4().hex}.exit"
             terms = ["x-terminal-emulator", "gnome-terminal", "konsole", "xterm"]
-            for t in terms:
-                if shutil.which(t):
-                    proc = subprocess.Popen([t, "-e", "bash", "-lc", f"{shlex.join(cmd_args)}; exec bash"])
-                    with self._proc_lock:
-                        self._active_processes.append(proc)
-                    return proc
+            proc = None
+            command_line = shlex.join(cmd_args)
+            sentinel_path = shlex.quote(str(completion_file))
+            terminal_script = (
+                f"{command_line}; result=$?; printf '%s' \"$result\" > {sentinel_path}; exec bash"
+            )
+            for term in terms:
+                if shutil.which(term):
+                    proc = subprocess.Popen([term, "-e", "bash", "-lc", terminal_script])
+                    break
+            if proc is None:
+                completion_file = None
+                proc = subprocess.Popen(cmd_args)
 
-            # Fallback to background process
-            proc = subprocess.Popen(cmd_args)
+        with self._proc_lock:
+            self._active_processes.append(proc)
+        self._watch_process(proc, on_finished, completion_file=completion_file)
+        return proc
+
+    def _watch_process(
+        self,
+        proc: subprocess.Popen,
+        on_finished: Optional[Callable[[int], None]] = None,
+        completion_file: Optional[Path] = None,
+    ) -> None:
+        """Poll every 300ms; report the child result before an interactive console closes."""
+        def _watcher() -> None:
+            callback_sent = False
+            while proc.poll() is None:
+                if completion_file and completion_file.exists():
+                    try:
+                        return_code = int(completion_file.read_text(encoding="utf-8").strip())
+                    except (OSError, ValueError):
+                        return_code = -1
+                    try:
+                        completion_file.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    callback_sent = True
+                    if on_finished:
+                        try:
+                            on_finished(return_code)
+                        except Exception as exc:
+                            self.logger.warning(f"Process completion callback failed: {exc}")
+                time.sleep(0.3)
+            if not callback_sent:
+                return_code = proc.returncode if proc.returncode is not None else -1
+                if on_finished:
+                    try:
+                        on_finished(return_code)
+                    except Exception as exc:
+                        self.logger.warning(f"Process completion callback failed: {exc}")
             with self._proc_lock:
-                self._active_processes.append(proc)
-            return proc
+                if proc in self._active_processes:
+                    self._active_processes.remove(proc)
+
+        threading.Thread(target=_watcher, daemon=True, name="studio-process-watch").start()
 
     def run_command_async(
         self,

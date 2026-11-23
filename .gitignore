@@ -22,3 +22,13 @@ exports/
 *.log
 .DS_Store
 Thumbs.db
+
+# Embedded & PlatformIO Build Artifacts
+.pio/
+.vscode/
+*.o
+*.d
+*.elf
+*.map
+*.a
+
