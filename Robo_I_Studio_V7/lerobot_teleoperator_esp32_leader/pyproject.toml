@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lerobot_teleoperator_esp32_leader"
+version = "0.1.0"
+description = "LeRobot Teleoperator Plugin for ESP32-C3 + AS5600 12-bit Magnetic Encoder Leader Arm (115200 baud)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pyserial>=3.5"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["lerobot_teleoperator_esp32_leader*"]

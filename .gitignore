@@ -1,4 +1,4 @@
-﻿# Python, Virtual Environments & Caches
+# Python, Virtual Environments & Caches
 .venv/
 venv/
 __pycache__/

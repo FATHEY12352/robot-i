@@ -1,0 +1,2131 @@
+import os
+import sys
+import json
+import time
+import platform
+import threading
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import customtkinter as ctk
+import serial.tools.list_ports
+from PIL import Image
+
+from core.feetech_bus import FeetechBus
+from core.sources import ESP32EncoderLeader
+from core.servo_programmer import scan_servos, program_servo_id
+from core.lerobot_runner import LeRobotRunner
+
+# إعداد النمط المظلم بألوان فحمية محايدة وأنيقة (Charcoal / Zinc Studio Palette - بدون أزرق)
+ctk.set_appearance_mode("Dark")
+ctk.set_default_color_theme("dark-blue")
+
+BG_MAIN = "#121214"        # خلفية فحمية عميقة
+CARD_BG = "#1b1b1f"        # بطاقات رمادية داكنة مطفأة
+CARD_HEADER = "#232329"    # رأس اللوحات
+TEXT_PRIMARY = "#f4f4f5"   # أبيض ناعم مريح للعين
+TEXT_MUTED = "#a1a1aa"     # رمادي هادئ
+ACCENT_BLUE = "#3f3f46"    # زر محايد أنيق للاتصال
+ACCENT_TEAL = "#0f766e"    # أخضر زمردي هادئ للمعايرة
+ACCENT_GREEN = "#15803d"   # أخضر رزين للتشغيل
+ACCENT_AMBER = "#b45309"   # كهرماني هادئ للعزم
+ACCENT_RED = "#b91c1c"     # أحمر رزين للطوارئ
+ACCENT_PURPLE = "#6d28d9"  # بنفسجي هادئ للذكاء الاصطناعي
+BORDER_COLOR = "#2e2e36"   # حدود دقيقة غير مزعجة
+
+
+def get_available_ports():
+    ports = [p.device for p in serial.tools.list_ports.comports()]
+    return ports if ports else ["No Ports"]
+
+
+class ArmSlotData:
+    def __init__(self, arm_id: int, arm_type: str, port: str, source_mode: str = "Feetech Servo"):
+        self.arm_id = arm_id
+        self.arm_type = arm_type  # 'Leader' أو 'Follower'
+        self.source_mode = source_mode  # 'Feetech Servo' أو 'ESP32 Encoder' (للـ Leader)
+        self.name = f"{arm_type} Arm {arm_id}"
+        self.port = port
+        self.bus: Optional[FeetechBus] = None
+        self.esp32_driver: Optional[ESP32EncoderLeader] = None
+        self.is_connected = False
+        self.torque_enabled = False
+
+        self.positions = {i: 2048 for i in range(1, 7)}
+        self.continuous_positions = {i: 2048.0 for i in range(1, 7)}
+        self.zero_offsets = {i: 0 for i in range(1, 7)}
+        self.home_12bit = {i: 2048 for i in range(1, 7)}
+        self.min_12bit = {i: 50 for i in range(1, 7)}
+        self.max_12bit = {i: 4045 for i in range(1, 7)}
+        self.has_minmax_calib = False
+        self.is_home_calibrated = False
+        self.is_scanning_minmax = False
+        # الاتجاه الافتراضي يُدار من الـ Leader (J1: +1، J2..J4: -1، J5: +1، J6: -1)، والفولوور +1
+        if arm_type == "Leader":
+            self.directions = {1: 1, 2: -1, 3: -1, 4: -1, 5: 1, 6: -1}
+        else:
+            self.directions = {i: 1 for i in range(1, 7)}
+        self.joint_scales = {i: 1.0 for i in range(1, 7)}
+        self.joint_speeds = {i: 1000 for i in range(1, 7)}
+        self.filtered_targets = {i: 2048.0 for i in range(1, 7)}
+        self.last_sent_targets = {i: 2048 for i in range(1, 7)}
+        self.mapped_targets = {i: 2048 for i in range(1, 7)}
+
+
+class RoboIStudioV7(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title("Robo_I Studio V7 | Multi-Arm Control, ESP32 Leader & LeRobot Suite")
+        self.geometry("1420x920")
+        self.minsize(1240, 800)
+        self.configure(fg_color=BG_MAIN)
+
+        self.root_dir = Path(__file__).resolve().parent
+        self.motor_ids = list(range(1, 7))
+        self.detected_ports = get_available_ports()
+
+        # قوائم الأذرع الديناميكية (الافتراضي: ESP32 Leader على COM41 + Follower على COM43)
+        self.leader_arms: List[ArmSlotData] = []
+        self.follower_arms: List[ArmSlotData] = []
+
+        if "COM41" not in self.detected_ports:
+            self.detected_ports.insert(0, "COM41")
+        p_leader = "COM41"
+        p_foll = "COM43" if "COM43" in self.detected_ports else ("COM42" if "COM42" in self.detected_ports else self.detected_ports[-1])
+
+        self.leader_arms.append(ArmSlotData(arm_id=1, arm_type="Leader", port=p_leader, source_mode="ESP32 Encoder"))
+        self.follower_arms.append(ArmSlotData(arm_id=1, arm_type="Follower", port=p_foll))
+
+        self.is_connected = False
+        self.teleop_active = False
+        self.stop_requested = False
+        self.loop_hz = 0.0
+
+        self.selected_target_arm: ArmSlotData = self.leader_arms[0]
+
+        # LeRobot Runner & Profile Persistence
+        self.lerobot_runner = LeRobotRunner(root_dir=self.root_dir)
+        self.lerobot_profile_path = self.root_dir / "config" / "lerobot_profile.json"
+        self.lerobot_profile = self._load_lerobot_profile()
+        self._available_models_map: Dict[str, str] = {}
+        self._lr_cam_lock = threading.Lock()
+        self._lr_cam_images: Dict[str, Any] = {}
+        self._lr_blank_cam_img = ctk.CTkImage(
+            light_image=Image.new("RGB", (210, 120), color="#141418"),
+            dark_image=Image.new("RGB", (210, 120), color="#141418"),
+            size=(210, 120),
+        )
+
+        self._build_top_bar()
+        self._build_main_layout()
+        self._load_calibration_json()
+        self.lerobot_runner.set_log_callback(self._lr_log)
+        self._start_engine_threads()
+
+    # =========================================================
+    # الشريط العلوي
+    # =========================================================
+    def _build_top_bar(self):
+        top_bar = ctk.CTkFrame(self, height=65, corner_radius=8, fg_color=CARD_BG, border_width=1, border_color=BORDER_COLOR)
+        top_bar.pack(fill="x", padx=16, pady=(12, 6))
+
+        title_box = ctk.CTkFrame(top_bar, fg_color="transparent")
+        title_box.pack(side="left", padx=16)
+
+        ctk.CTkLabel(
+            title_box, text="ROBO_I STUDIO V7",
+            font=ctk.CTkFont(family="Segoe UI", size=18, weight="bold"),
+            text_color=TEXT_PRIMARY
+        ).pack(anchor="w")
+
+        ctk.CTkLabel(
+            title_box, text="Multi-Arm Teleop, ESP32 Leader & LeRobot Suite",
+            font=ctk.CTkFont(family="Segoe UI", size=11),
+            text_color=TEXT_MUTED
+        ).pack(anchor="w")
+
+        self.status_lbl = ctk.CTkLabel(
+            top_bar, text="● العتاد: غير متصل | التردد: 0.0 Hz | التحكم: متوقف",
+            font=ctk.CTkFont(family="Consolas", size=12),
+            text_color=TEXT_MUTED
+        )
+        self.status_lbl.pack(side="left", expand=True)
+
+        self.top_connect_btn = ctk.CTkButton(
+            top_bar, text="🔌 اتصال بالكل (Connect All)", fg_color=ACCENT_BLUE, hover_color="#52525b",
+            font=ctk.CTkFont(size=13, weight="bold"), width=160, height=36,
+            command=self.toggle_connect_all
+        )
+        self.top_connect_btn.pack(side="left", padx=6)
+
+        self.top_teleop_btn = ctk.CTkButton(
+            top_bar, text="▶ بدء المزامنة (Start Teleop)", fg_color=ACCENT_GREEN, hover_color="#166534",
+            state="disabled", font=ctk.CTkFont(size=13, weight="bold"), width=170, height=36,
+            command=self.toggle_teleop
+        )
+        self.top_teleop_btn.pack(side="left", padx=6)
+
+        self.estop_btn = ctk.CTkButton(
+            top_bar, text="🚨 إيقاف طوارئ (E-STOP)", fg_color=ACCENT_RED, hover_color="#991b1b",
+            font=ctk.CTkFont(size=13, weight="bold"), width=150, height=36,
+            command=self.emergency_stop
+        )
+        self.estop_btn.pack(side="right", padx=14)
+
+    # =========================================================
+    # الواجهة الرئيسية بالتبويبات الخمسة المتكاملة
+    # =========================================================
+    def _build_main_layout(self):
+        self.tabs = ctk.CTkTabview(self, corner_radius=8, fg_color=CARD_BG)
+        self.tabs.pack(fill="both", expand=True, padx=16, pady=6)
+
+        self.tab_arms = self.tabs.add("🎮 إدارة الأذرع والمعايرة")
+        self.tab_telemetry = self.tabs.add("📊 قراءات المواتير والإنكودرز")
+        self.tab_programmer = self.tabs.add("🔧 مبرمج السيرفوهات (ID Programmer)")
+        self.tab_lerobot = self.tabs.add("🤖 LeRobot (Calibrate / Record / Train / Eval)")
+        self.tab_esp32_fw = self.tabs.add("🔌 فيرموير ESP32 (COM41)")
+
+        self._build_arms_management_tab()
+        self._build_telemetry_tab()
+        self._build_programmer_tab()
+        self._build_lerobot_tab()
+        self._build_esp32_firmware_tab()
+
+    # =========================================================
+    # التبويب 1: إدارة الأذرع والمعايرة وسرعات المفاصل (مع دعم ESP32 Leader)
+    # =========================================================
+    def _build_arms_management_tab(self):
+        parent = self.tab_arms
+        container = ctk.CTkFrame(parent, fg_color="transparent")
+        container.pack(fill="both", expand=True, padx=6, pady=6)
+
+        # اللوحة اليسرى: شجرة الأذرع
+        left_panel = ctk.CTkFrame(container, width=480, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        left_panel.pack(side="left", fill="both", padx=(0, 6), pady=0)
+
+        hdr = ctk.CTkFrame(left_panel, fg_color="transparent")
+        hdr.pack(fill="x", padx=12, pady=(10, 6))
+
+        ctk.CTkLabel(hdr, text="قائمة الأذرع النشطة", font=ctk.CTkFont(family="Segoe UI", size=15, weight="bold"), text_color=TEXT_PRIMARY).pack(side="left")
+        ctk.CTkButton(hdr, text="تحديث المنافذ ↻", width=95, height=26, fg_color=BORDER_COLOR, hover_color="#475569", font=ctk.CTkFont(size=11), command=self._refresh_ports).pack(side="right")
+
+        add_bar = ctk.CTkFrame(left_panel, fg_color="transparent")
+        add_bar.pack(fill="x", padx=12, pady=(4, 10))
+
+        ctk.CTkButton(add_bar, text="➕ إضافة Leader (Servo / ESP32)", fg_color="#334155", hover_color="#475569", font=ctk.CTkFont(size=12), width=200, height=32, command=self.add_leader_arm).pack(side="left", padx=(0, 4), expand=True, fill="x")
+        ctk.CTkButton(add_bar, text="➕ إضافة ذراع Follower", fg_color="#334155", hover_color="#475569", font=ctk.CTkFont(size=12), width=180, height=32, command=self.add_follower_arm).pack(side="right", padx=(4, 0), expand=True, fill="x")
+
+        self.arms_scroll_frame = ctk.CTkScrollableFrame(left_panel, fg_color="transparent")
+        self.arms_scroll_frame.pack(fill="both", expand=True, padx=8, pady=4)
+        self._refresh_arm_cards()
+
+        # اللوحة اليمنى: معايرة وسرعات الذراع المحدد
+        right_panel = ctk.CTkFrame(container, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        right_panel.pack(side="right", fill="both", expand=True, padx=(6, 0), pady=0)
+
+        det_hdr = ctk.CTkFrame(right_panel, fg_color="transparent")
+        det_hdr.pack(fill="x", padx=14, pady=(10, 6))
+
+        self.selected_arm_title = ctk.CTkLabel(det_hdr, text="إعدادات ومعايرة: Leader Arm 1 [ESP32 Encoder]", font=ctk.CTkFont(family="Segoe UI", size=15, weight="bold"), text_color="#38bdf8")
+        self.selected_arm_title.pack(side="left")
+
+        self.arm_save_calib_btn = ctk.CTkButton(det_hdr, text="💾 حفظ الإعدادات", fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=12, weight="bold"), width=120, height=32, command=self._save_calibration_json)
+        self.arm_save_calib_btn.pack(side="right", padx=4)
+
+        self.arm_calib_btn = ctk.CTkButton(det_hdr, text="🎯 تثبيت نقطة الصفر (Calibrate Zero)", fg_color=ACCENT_TEAL, hover_color="#115e59", font=ctk.CTkFont(size=12, weight="bold"), width=215, height=32, command=self.calibrate_selected_arm)
+        self.arm_calib_btn.pack(side="right", padx=4)
+
+        self.arm_torque_btn = ctk.CTkButton(det_hdr, text="⚡ عزم الذراع (Torque)", fg_color="#3f3f46", hover_color="#52525b", font=ctk.CTkFont(size=12, weight="bold"), width=145, height=32, command=self.toggle_selected_arm_torque)
+        self.arm_torque_btn.pack(side="right", padx=4)
+
+        # شريط معايرة حدود الـ Follower وكتابتها في EEPROM المواتير
+        lim_bar = ctk.CTkFrame(right_panel, fg_color="#18181b", corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        lim_bar.pack(fill="x", padx=12, pady=(2, 4))
+
+        ctk.CTkLabel(lim_bar, text="معايرة حدود المواتير (EEPROM):", font=ctk.CTkFont(size=12, weight="bold"), text_color=TEXT_MUTED).pack(side="left", padx=10, pady=6)
+        self.arm_scan_btn = ctk.CTkButton(
+            lim_bar, text="📏 مسح حدود الـ Follower (Min/Max)", fg_color=ACCENT_AMBER, hover_color="#92400e",
+            font=ctk.CTkFont(size=12, weight="bold"), width=230, height=28, command=self.toggle_minmax_scan
+        )
+        self.arm_scan_btn.pack(side="left", padx=6, pady=6)
+
+        ctk.CTkButton(
+            lim_bar, text="🔓 فتح الحدود الكاملة (0..4095)", fg_color="#27272a", hover_color="#3f3f46",
+            font=ctk.CTkFont(size=12), width=200, height=28, command=self.unlock_follower_eeprom_limits
+        ).pack(side="left", padx=6, pady=6)
+
+        joints_frame = ctk.CTkFrame(right_panel, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        joints_frame.pack(fill="both", expand=True, padx=12, pady=8)
+
+        j_hdr = ctk.CTkFrame(joints_frame, fg_color="#27272a", height=32)
+        j_hdr.pack(fill="x", padx=6, pady=(6, 4))
+        cols = [
+            ("المفصل", 60), ("القراءة (12-bit)", 100), ("مؤشر الحركة", 120),
+            ("الهدف / المغناطيس", 160), ("مقياس الحركة", 140), ("السرعة", 125), ("الاتجاه", 70)
+        ]
+        for t, w in cols:
+            ctk.CTkLabel(j_hdr, text=t, width=w, font=ctk.CTkFont(size=11, weight="bold"), text_color=TEXT_MUTED).pack(side="left", padx=2)
+
+        self.joint_detail_rows = []
+        for j in range(1, 7):
+            r = ctk.CTkFrame(joints_frame, fg_color="#16161a", height=38)
+            r.pack(fill="x", padx=6, pady=3)
+
+            lbl = ctk.CTkLabel(r, text=f"J{j}", width=60, font=ctk.CTkFont(weight="bold"), text_color=TEXT_PRIMARY)
+            lbl.pack(side="left", padx=2)
+
+            pos_lbl = ctk.CTkLabel(r, text="2048", width=100, font=ctk.CTkFont(family="Consolas", size=12))
+            pos_lbl.pack(side="left", padx=2)
+
+            bar = ctk.CTkProgressBar(r, width=120, progress_color="#10b981")
+            bar.set(0.5)
+            bar.pack(side="left", padx=2)
+
+            off_lbl = ctk.CTkLabel(r, text="Target: 2048", width=160, font=ctk.CTkFont(family="Segoe UI", size=11, weight="bold"), text_color="#e4e4e7")
+            off_lbl.pack(side="left", padx=2)
+
+            scale_slider = ctk.CTkSlider(r, from_=0.25, to=1.50, number_of_steps=25, width=90, button_color="#e4e4e7", progress_color="#52525b", command=lambda val, jid=j: self._on_joint_scale_change(jid, val))
+            scale_slider.set(1.0)
+            scale_slider.pack(side="left", padx=2)
+
+            scale_lbl = ctk.CTkLabel(r, text="1.00x", width=42, font=ctk.CTkFont(family="Consolas", size=11), text_color="#a1a1aa")
+            scale_lbl.pack(side="left", padx=1)
+
+            spd_slider = ctk.CTkSlider(r, from_=200, to=3000, number_of_steps=28, width=80, button_color="#e4e4e7", progress_color="#52525b", command=lambda val, jid=j: self._on_joint_speed_change(jid, val))
+            spd_slider.set(1000)
+            spd_slider.pack(side="left", padx=2)
+
+            spd_val_lbl = ctk.CTkLabel(r, text="1000", width=40, font=ctk.CTkFont(family="Consolas", size=11))
+            spd_val_lbl.pack(side="left", padx=1)
+
+            dir_btn = ctk.CTkButton(r, text="عادي +1", width=66, height=24, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=lambda jid=j: self._toggle_joint_dir(jid))
+            dir_btn.pack(side="left", padx=2)
+
+            self.joint_detail_rows.append({
+                "pos_lbl": pos_lbl, "bar": bar, "off_lbl": off_lbl,
+                "scale_slider": scale_slider, "scale_lbl": scale_lbl,
+                "slider": spd_slider, "spd_lbl": spd_val_lbl, "dir_btn": dir_btn
+            })
+
+    def _refresh_arm_cards(self):
+        for widget in self.arms_scroll_frame.winfo_children():
+            widget.destroy()
+
+        all_arms = self.leader_arms + self.follower_arms
+        for arm in all_arms:
+            card = ctk.CTkFrame(self.arms_scroll_frame, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+            card.pack(fill="x", padx=4, pady=5)
+
+            top_r = ctk.CTkFrame(card, fg_color="transparent")
+            top_r.pack(fill="x", padx=10, pady=(6, 2))
+
+            is_leader = (arm.arm_type == "Leader")
+            tag_color = "#1e3a8a" if is_leader else "#064e3b"
+            ctk.CTkLabel(top_r, text=f" {arm.arm_type} ", fg_color=tag_color, corner_radius=4, font=ctk.CTkFont(size=10, weight="bold"), text_color=TEXT_PRIMARY).pack(side="left", padx=(0, 6))
+            ctk.CTkLabel(top_r, text=arm.name, font=ctk.CTkFont(size=13, weight="bold"), text_color=TEXT_PRIMARY).pack(side="left")
+
+            ctk.CTkButton(top_r, text="تحديد وضبط ⚙", width=85, height=24, fg_color="#334155", hover_color="#475569", font=ctk.CTkFont(size=11), command=lambda a=arm: self._select_arm_to_configure(a)).pack(side="right")
+
+            bot_r = ctk.CTkFrame(card, fg_color="transparent")
+            bot_r.pack(fill="x", padx=10, pady=(2, 6))
+
+            ctk.CTkLabel(bot_r, text="المنفذ:", font=ctk.CTkFont(size=11), text_color=TEXT_MUTED).pack(side="left", padx=(0, 4))
+            port_var = ctk.StringVar(value=arm.port)
+            combo = ctk.CTkComboBox(bot_r, values=self.detected_ports, variable=port_var, width=95, height=24, font=ctk.CTkFont(size=11), command=lambda p, a=arm: self._on_arm_port_change(a, p))
+            combo.pack(side="left", padx=4)
+
+            if is_leader:
+                mode_var = ctk.StringVar(value=arm.source_mode)
+                m_combo = ctk.CTkComboBox(
+                    bot_r, values=["Feetech Servo", "ESP32 Encoder"], variable=mode_var,
+                    width=118, height=24, font=ctk.CTkFont(size=11),
+                    command=lambda m, a=arm: self._on_leader_mode_change(a, m)
+                )
+                m_combo.pack(side="left", padx=4)
+
+            status_text = "متصل ●" if arm.is_connected else "غير متصل ○"
+            status_color = "#34d399" if arm.is_connected else TEXT_MUTED
+            ctk.CTkLabel(bot_r, text=status_text, font=ctk.CTkFont(size=11), text_color=status_color).pack(side="right", padx=6)
+
+            if len(all_arms) > 2 and ((is_leader and len(self.leader_arms) > 1) or (not is_leader and len(self.follower_arms) > 1)):
+                ctk.CTkButton(bot_r, text="✕", width=24, height=24, fg_color="transparent", hover_color="#7f1d1d", text_color="#f87171", command=lambda a=arm: self._remove_arm(a)).pack(side="right", padx=2)
+
+    def _on_leader_mode_change(self, arm: ArmSlotData, mode: str):
+        arm.source_mode = mode
+
+    def _select_arm_to_configure(self, arm: ArmSlotData):
+        self.selected_target_arm = arm
+        mode_hint = f" [{arm.source_mode}]" if arm.arm_type == "Leader" else ""
+        self.selected_arm_title.configure(text=f"إعدادات ومعايرة: {arm.name}{mode_hint}")
+        self._update_joint_detail_view()
+
+    def _update_joint_detail_view(self):
+        arm = self.selected_target_arm
+        if not arm:
+            return
+        if arm.arm_type == "Leader" and arm.source_mode == "ESP32 Encoder":
+            self.arm_torque_btn.configure(text="ESP32 (بدون عزم)", fg_color="#27272a")
+        elif arm.torque_enabled:
+            self.arm_torque_btn.configure(text="🔒 تعطيل العزم (Torque OFF)", fg_color=ACCENT_GREEN)
+        else:
+            self.arm_torque_btn.configure(text="⚡ تفعيل العزم (Torque ON)", fg_color="#3f3f46")
+
+        for j in range(1, 7):
+            row = self.joint_detail_rows[j - 1]
+            if arm.arm_type == "Leader" and arm.source_mode == "ESP32 Encoder":
+                cont_val = int(round(arm.continuous_positions.get(j, arm.positions.get(j, 2048))))
+                row["pos_lbl"].configure(text=f"{cont_val:5d} (cont)")
+                row["bar"].set(max(0.0, min(1.0, (cont_val % 4096) / 4095.0)))
+            else:
+                pos = arm.positions.get(j, 2048)
+                row["pos_lbl"].configure(text=f"{pos:4d} / 4095")
+                row["bar"].set(max(0.0, min(1.0, pos / 4095.0)))
+
+            if arm.arm_type == "Leader" and arm.source_mode == "ESP32 Encoder" and arm.esp32_driver:
+                lbl_ar, col_hex, st_b, agc_v, _ = arm.esp32_driver.get_magnet_health(j)
+                row["off_lbl"].configure(text=lbl_ar, text_color=col_hex)
+            elif arm.arm_type == "Follower":
+                pos = arm.positions.get(j, 2048)
+                tgt = arm.mapped_targets.get(j, 2048)
+                diff_t = abs(tgt - pos)
+                col = "#34d399" if diff_t < 60 else ("#f59e0b" if diff_t < 250 else "#ef4444")
+                if arm.is_scanning_minmax:
+                    row["off_lbl"].configure(text=f"[{arm.min_12bit[j]}..{arm.max_12bit[j]}]", text_color="#f59e0b")
+                else:
+                    row["off_lbl"].configure(text=f"T:{tgt} [{arm.min_12bit[j]}..{arm.max_12bit[j]}]", text_color=col)
+            else:
+                row["off_lbl"].configure(text=f"Δ: {arm.zero_offsets.get(j, 0)}", text_color="#38bdf8")
+
+            sc = arm.joint_scales.get(j, 1.0)
+            row["scale_slider"].set(sc)
+            row["scale_lbl"].configure(text=f"{sc:.2f}x")
+
+            spd = arm.joint_speeds.get(j, 1000)
+            row["slider"].set(spd)
+            row["spd_lbl"].configure(text=str(spd))
+
+            d = arm.directions.get(j, 1)
+            row["dir_btn"].configure(
+                text="عادي +1" if d == 1 else "معكوس -1",
+                fg_color="#27272a" if d == 1 else "#52525b"
+            )
+
+    def _on_joint_scale_change(self, jid: int, val: float):
+        if self.selected_target_arm:
+            sc = round(float(val), 2)
+            self.selected_target_arm.joint_scales[jid] = sc
+            self.joint_detail_rows[jid - 1]["scale_lbl"].configure(text=f"{sc:.2f}x")
+
+    def _on_joint_speed_change(self, jid: int, val: float):
+        if self.selected_target_arm:
+            spd = int(val)
+            self.selected_target_arm.joint_speeds[jid] = spd
+            self.joint_detail_rows[jid - 1]["spd_lbl"].configure(text=str(spd))
+            if self.selected_target_arm.bus and self.selected_target_arm.bus.is_open:
+                self.selected_target_arm.bus.set_profile(jid, speed=spd, acc=40)
+
+    def _toggle_joint_dir(self, jid: int):
+        if self.selected_target_arm:
+            cur = self.selected_target_arm.directions.get(jid, 1)
+            new_d = -1 if cur == 1 else 1
+            self.selected_target_arm.directions[jid] = new_d
+            self.joint_detail_rows[jid - 1]["dir_btn"].configure(
+                text="عادي +1" if new_d == 1 else "معكوس -1",
+                fg_color="#27272a" if new_d == 1 else "#52525b"
+            )
+            # إعادة تثبيت نقطة الصفر اللحظية لهذا المفصل لمنع أي قفزة عند العكس المباشر
+            ref_leader = self.leader_arms[0] if self.leader_arms else None
+            if ref_leader and ref_leader.is_connected:
+                l_c = int(round(ref_leader.continuous_positions.get(jid, ref_leader.positions.get(jid, 2048))))
+                ref_leader.home_12bit[jid] = l_c
+                for f_arm in self.follower_arms:
+                    if f_arm.is_connected:
+                        f_p = f_arm.positions.get(jid, 2048)
+                        f_arm.home_12bit[jid] = f_p
+                        f_arm.filtered_targets[jid] = float(f_p)
+                        f_arm.last_sent_targets[jid] = int(f_p)
+
+    def _on_arm_port_change(self, arm: ArmSlotData, new_port: str):
+        arm.port = new_port
+
+    def add_leader_arm(self):
+        new_id = len(self.leader_arms) + 1
+        p = self.detected_ports[0] if self.detected_ports else "COM1"
+        self.leader_arms.append(ArmSlotData(arm_id=new_id, arm_type="Leader", port=p, source_mode="Feetech Servo"))
+        self._refresh_arm_cards()
+        self._refresh_telemetry_selector()
+
+    def add_follower_arm(self):
+        new_id = len(self.follower_arms) + 1
+        p = self.detected_ports[0] if self.detected_ports else "COM1"
+        self.follower_arms.append(ArmSlotData(arm_id=new_id, arm_type="Follower", port=p))
+        self._refresh_arm_cards()
+        self._refresh_telemetry_selector()
+
+    def _remove_arm(self, arm: ArmSlotData):
+        if arm.bus:
+            arm.bus.close()
+        if arm.esp32_driver:
+            arm.esp32_driver.close()
+        if arm.arm_type == "Leader" and len(self.leader_arms) > 1:
+            self.leader_arms.remove(arm)
+        elif arm.arm_type == "Follower" and len(self.follower_arms) > 1:
+            self.follower_arms.remove(arm)
+        self.selected_target_arm = self.follower_arms[0]
+        self._refresh_arm_cards()
+        self._refresh_telemetry_selector()
+        self._select_arm_to_configure(self.selected_target_arm)
+
+    def toggle_minmax_scan(self):
+        """مسح الحد الأدنى والأقصى (Min/Max) للذراع التابع وحفظه مباشرة في EEPROM المواتير (0x09..0x0C)."""
+        arm = self.selected_target_arm
+        if arm.arm_type != "Follower":
+            arm = self.follower_arms[0] if self.follower_arms else None
+        if not arm or not arm.is_connected or not arm.bus:
+            self.status_lbl.configure(text="يرجى توصيل ذراع الـ Follower أولاً لمسح الحدود!", text_color="#ef4444")
+            return
+
+        if not arm.is_scanning_minmax:
+            arm.torque_enabled = False
+            arm.bus.set_torque_all(self.motor_ids, enable=False)
+            arm.is_scanning_minmax = True
+            for m in self.motor_ids:
+                cur = arm.positions.get(m, 2048)
+                arm.min_12bit[m] = cur
+                arm.max_12bit[m] = cur
+            self.arm_scan_btn.configure(text="⏹ إنهاء وكتابة الحدود في EEPROM", fg_color=ACCENT_RED)
+            self.status_lbl.configure(
+                text=f"📏 جاري مسح {arm.name}: حرك كل مفصل لأقصى Min وأقصى Max بيدك ثم اضغط إنهاء!",
+                text_color="#f59e0b"
+            )
+        else:
+            arm.is_scanning_minmax = False
+            arm.has_minmax_calib = True
+            self.arm_scan_btn.configure(text="📏 مسح حدود الـ Follower (Min/Max)", fg_color=ACCENT_AMBER)
+
+            written = 0
+            for m in self.motor_ids:
+                mn = max(0, min(4095, arm.min_12bit[m]))
+                mx = max(0, min(4095, arm.max_12bit[m]))
+                if arm.bus.write_angle_limits(m, mn, mx):
+                    written += 1
+
+            self.status_lbl.configure(
+                text=f"✓ تم حفظ حدود Min/Max في EEPROM لـ {written}/6 مواتير في {arm.name} بنجاح!",
+                text_color="#34d399"
+            )
+            self._save_calibration_json()
+        self._update_joint_detail_view()
+
+    def unlock_follower_eeprom_limits(self):
+        """إعادة فتح حدود المواتير في EEPROM إلى النطاق الكامل (0..4095)."""
+        arm = self.selected_target_arm
+        if arm.arm_type != "Follower":
+            arm = self.follower_arms[0] if self.follower_arms else None
+        if not arm or not arm.is_connected or not arm.bus:
+            self.status_lbl.configure(text="يرجى توصيل ذراع الـ Follower أولاً!", text_color="#ef4444")
+            return
+        arm.torque_enabled = False
+        arm.bus.set_torque_all(self.motor_ids, enable=False)
+        ok_cnt = 0
+        for m in self.motor_ids:
+            arm.min_12bit[m] = 0
+            arm.max_12bit[m] = 4095
+            if arm.bus.write_angle_limits(m, 0, 4095):
+                ok_cnt += 1
+        arm.has_minmax_calib = False
+        self.status_lbl.configure(text=f"🔓 تم فتح حدود EEPROM الكاملة (0..4095) لـ {ok_cnt}/6 مواتير!", text_color="#34d399")
+        self._update_joint_detail_view()
+
+    def _save_calibration_json(self):
+        cfg = {}
+        for arm in (self.leader_arms + self.follower_arms):
+            cfg[arm.name] = {
+                "min_12bit": {str(k): int(v) for k, v in arm.min_12bit.items()},
+                "max_12bit": {str(k): int(v) for k, v in arm.max_12bit.items()},
+                "zero_offsets": {str(k): int(v) for k, v in arm.zero_offsets.items()},
+                "home_12bit": {str(k): int(v) for k, v in arm.home_12bit.items()},
+                "directions": {str(k): int(v) for k, v in arm.directions.items()},
+                "joint_scales": {str(k): float(v) for k, v in arm.joint_scales.items()},
+                "has_minmax_calib": arm.has_minmax_calib,
+                "joint_speeds": {str(k): int(v) for k, v in arm.joint_speeds.items()},
+            }
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calibration_12bit.json")
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, indent=2)
+            self.status_lbl.configure(text="💾 تم حفظ معايرة الـ 12-bit في calibration_12bit.json بنجاح!", text_color="#34d399")
+        except Exception as e:
+            self.status_lbl.configure(text=f"خطأ في حفظ المعايرة: {e}", text_color="#ef4444")
+
+    def _load_calibration_json(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calibration_12bit.json")
+        if not os.path.exists(path):
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            for arm in (self.leader_arms + self.follower_arms):
+                if arm.name in cfg:
+                    d = cfg[arm.name]
+                    for k, v in d.get("min_12bit", {}).items(): arm.min_12bit[int(k)] = int(v)
+                    for k, v in d.get("max_12bit", {}).items(): arm.max_12bit[int(k)] = int(v)
+                    for k, v in d.get("zero_offsets", {}).items(): arm.zero_offsets[int(k)] = int(v)
+                    for k, v in d.get("home_12bit", {}).items(): arm.home_12bit[int(k)] = int(v)
+                    for k, v in d.get("directions", {}).items(): arm.directions[int(k)] = int(v)
+                    for k, v in d.get("joint_scales", {}).items(): arm.joint_scales[int(k)] = float(v)
+                    for k, v in d.get("joint_speeds", {}).items(): arm.joint_speeds[int(k)] = int(v)
+                    arm.has_minmax_calib = bool(d.get("has_minmax_calib", False))
+        except Exception:
+            pass
+
+    def calibrate_selected_arm(self):
+        """تثبيت نقطة الصفر للـ Leader وجميع أذرع الـ Follower المتصلة معاً في ضغطة واحدة."""
+        ref_leader = self.leader_arms[0] if self.leader_arms else None
+        if not ref_leader or not ref_leader.is_connected:
+            self.status_lbl.configure(text="يرجى توصيل ذراع القائد (Leader) أولاً لإجراء المعايرة!", text_color="#ef4444")
+            return
+
+        # 1. حفظ موضع القائد الحالي كنقطة صفر
+        if ref_leader.source_mode == "ESP32 Encoder" and ref_leader.esp32_driver:
+            cont = ref_leader.esp32_driver.read_continuous_positions()
+            for m in self.motor_ids:
+                val = int(round(cont.get(m, 2048.0)))
+                ref_leader.continuous_positions[m] = float(val)
+                ref_leader.home_12bit[m] = val
+                ref_leader.zero_offsets[m] = 0
+        else:
+            for m in self.motor_ids:
+                val = ref_leader.positions.get(m, 2048)
+                ref_leader.home_12bit[m] = val
+                ref_leader.zero_offsets[m] = 0
+
+        # 2. حفظ موضع كل ذراع تابع متصل ومطابقته تماماً مع القائد
+        calibrated_followers = 0
+        for f_arm in self.follower_arms:
+            if f_arm.is_connected and f_arm.bus and f_arm.bus.is_open:
+                for m in self.motor_ids:
+                    l_pos = ref_leader.home_12bit[m]
+                    f_pos = f_arm.bus.read_position(m)
+                    if f_pos is None:
+                        f_pos = f_arm.positions.get(m, 2048)
+                    f_arm.positions[m] = f_pos
+                    f_arm.home_12bit[m] = f_pos
+                    f_arm.zero_offsets[m] = f_pos - l_pos
+                    f_arm.filtered_targets[m] = float(f_pos)
+                    f_arm.last_sent_targets[m] = int(f_pos)
+                    f_arm.mapped_targets[m] = int(f_pos)
+                f_arm.is_home_calibrated = True
+                calibrated_followers += 1
+
+        self.status_lbl.configure(
+            text=f"🎯 تم تثبيت نقطة الصفر ومطابقة القائد مع {calibrated_followers} ذراع تابع بنجاح!",
+            text_color="#34d399"
+        )
+        self._update_joint_detail_view()
+
+    def toggle_selected_arm_torque(self):
+        arm = self.selected_target_arm
+        if not arm or not arm.bus or not arm.bus.is_open:
+            return
+        arm.torque_enabled = not arm.torque_enabled
+        arm.bus.set_torque_all(self.motor_ids, enable=arm.torque_enabled)
+        self._update_joint_detail_view()
+
+    # =========================================================
+    # التبويب 2: جدول القياسات الحية
+    # =========================================================
+    def _build_telemetry_tab(self):
+        f = self.tab_telemetry
+
+        top_ctrl = ctk.CTkFrame(f, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        top_ctrl.pack(fill="x", padx=10, pady=8)
+
+        ctk.CTkLabel(top_ctrl, text="اختر الذراع لعرض قياساته الحية:", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=12, pady=10)
+
+        self.tel_arm_var = ctk.StringVar(value="Follower Arm 1")
+        self.tel_arm_combo = ctk.CTkComboBox(
+            top_ctrl, values=["Leader Arm 1", "Follower Arm 1"], variable=self.tel_arm_var,
+            width=180, font=ctk.CTkFont(size=12)
+        )
+        self.tel_arm_combo.pack(side="left", padx=8)
+
+        ctk.CTkButton(top_ctrl, text="فحص المواتير (Ping) ↻", width=140, height=28, fg_color="#334155", command=self._ping_active_bus).pack(side="left", padx=8)
+
+        self.tel_info_lbl = ctk.CTkLabel(top_ctrl, text="بيانات رقمية حية من مسجلات المواتير مباشرة", text_color="#38bdf8")
+        self.tel_info_lbl.pack(side="right", padx=16)
+
+        tbl = ctk.CTkFrame(f, fg_color=CARD_BG, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        tbl.pack(fill="both", expand=True, padx=10, pady=6)
+
+        col_hdr = ctk.CTkFrame(tbl, fg_color="#27272a", height=32)
+        col_hdr.pack(fill="x", padx=8, pady=(8, 4))
+        headers = [
+            ("الموتور", 90), ("الحالة", 90), ("الموقع والدرجة", 180),
+            ("شريط الموضع", 210), ("الحمل والعزم (%)", 140), ("استهلاك التيار", 130),
+            ("جهد التغذية", 100), ("الحرارة", 90)
+        ]
+        for t, w in headers:
+            ctk.CTkLabel(col_hdr, text=t, width=w, font=ctk.CTkFont(weight="bold"), text_color=TEXT_MUTED).pack(side="left", padx=4, pady=6)
+
+        self.tel_rows = []
+        for m_id in range(1, 7):
+            r = ctk.CTkFrame(tbl, fg_color="#16161a", height=36)
+            r.pack(fill="x", padx=8, pady=3)
+
+            c_id = ctk.CTkLabel(r, text=f"ID {m_id}", width=90, font=ctk.CTkFont(weight="bold"), text_color=TEXT_PRIMARY)
+            c_id.pack(side="left", padx=4, pady=6)
+
+            c_stat = ctk.CTkLabel(r, text="OFFLINE", width=90, text_color=TEXT_MUTED, font=ctk.CTkFont(family="Consolas"))
+            c_stat.pack(side="left", padx=4)
+
+            c_pos = ctk.CTkLabel(r, text="---- (---.-°)", width=180, font=ctk.CTkFont(family="Consolas"))
+            c_pos.pack(side="left", padx=4)
+
+            c_bar = ctk.CTkProgressBar(r, width=210, progress_color="#10b981")
+            c_bar.set(0.5)
+            c_bar.pack(side="left", padx=4)
+
+            c_load = ctk.CTkLabel(r, text="  0.0 %", width=140, font=ctk.CTkFont(family="Consolas"))
+            c_load.pack(side="left", padx=4)
+
+            c_cur = ctk.CTkLabel(r, text="  0.0 mA", width=130, font=ctk.CTkFont(family="Consolas"))
+            c_cur.pack(side="left", padx=4)
+
+            c_volt = ctk.CTkLabel(r, text="--.- V", width=100, font=ctk.CTkFont(family="Consolas"))
+            c_volt.pack(side="left", padx=4)
+
+            c_temp = ctk.CTkLabel(r, text="-- °C", width=90, font=ctk.CTkFont(family="Consolas"))
+            c_temp.pack(side="left", padx=4)
+
+            self.tel_rows.append({
+                "stat": c_stat, "pos": c_pos, "bar": c_bar,
+                "load": c_load, "cur": c_cur, "volt": c_volt, "temp": c_temp
+            })
+
+    def _refresh_telemetry_selector(self):
+        names = [a.name for a in (self.leader_arms + self.follower_arms)]
+        self.tel_arm_combo.configure(values=names)
+
+    def _ping_active_bus(self):
+        sel_name = self.tel_arm_var.get()
+        arm = next((a for a in (self.leader_arms + self.follower_arms) if a.name == sel_name), None)
+        if not arm or not arm.bus or not arm.bus.is_open:
+            self.tel_info_lbl.configure(text=f"{sel_name} غير متصل أو يعمل بوضع ESP32", text_color="#ef4444")
+            return
+        online = sum(1 for m in self.motor_ids if arm.bus.ping(m))
+        self.tel_info_lbl.configure(text=f"فحص {sel_name}: {online}/6 مواتير متصلة وتستجيب!", text_color="#34d399")
+
+    # =========================================================
+    # التبويب 3: مبرمج السيرفوهات المدمج (Servo ID Programmer)
+    # =========================================================
+    def _build_programmer_tab(self):
+        f = self.tab_programmer
+        container = ctk.CTkFrame(f, fg_color="transparent")
+        container.pack(fill="both", expand=True, padx=12, pady=12)
+
+        note_card = ctk.CTkFrame(container, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        note_card.pack(fill="x", padx=6, pady=(0, 10))
+
+        ctk.CTkLabel(note_card, text="⚠️ إرشادات برمجة السيرفوهات:", font=ctk.CTkFont(size=14, weight="bold"), text_color="#f59e0b").pack(anchor="w", padx=14, pady=(10, 2))
+        ctk.CTkLabel(
+            note_card,
+            text="1. قم بتوصيل السيرفو المراد تغيير رقمه منفرداً بالبوردة أو تأكد من معرفة رقمه الحالي.\n"
+                 "2. اختر المنفذ (COM Port) واضغط 'فحص السيرفوهات المتصلة' لاكتشاف المعرف الحالي.\n"
+                 "3. أدخل المعرف القديم والمعرف الجديد المطلوب (من 1 إلى 253)، ثم اضغط 'برمجة وحفظ في EEPROM'.",
+            font=ctk.CTkFont(size=12), text_color=TEXT_MUTED, justify="left"
+        ).pack(anchor="w", padx=14, pady=(0, 10))
+
+        ctrl_card = ctk.CTkFrame(container, fg_color=CARD_BG, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        ctrl_card.pack(fill="x", padx=6, pady=6)
+
+        p_row = ctk.CTkFrame(ctrl_card, fg_color="transparent")
+        p_row.pack(fill="x", padx=14, pady=10)
+
+        ctk.CTkLabel(p_row, text="منفذ البوردة (COM Port):", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=(0, 6))
+        self.prog_port_var = ctk.StringVar(value=self.detected_ports[0])
+        self.prog_port_combo = ctk.CTkComboBox(p_row, values=self.detected_ports, variable=self.prog_port_var, width=120)
+        self.prog_port_combo.pack(side="left", padx=6)
+
+        ctk.CTkButton(p_row, text="🔍 فحص ومسح السيرفوهات (Scan Bus)", fg_color=ACCENT_BLUE, hover_color="#52525b", font=ctk.CTkFont(weight="bold"), width=200, height=32, command=self._prog_scan_servos).pack(side="left", padx=12)
+
+        id_row = ctk.CTkFrame(ctrl_card, fg_color="transparent")
+        id_row.pack(fill="x", padx=14, pady=(4, 14))
+
+        ctk.CTkLabel(id_row, text="المعرف الحالي (Old ID):", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=(0, 6))
+        self.old_id_entry = ctk.CTkEntry(id_row, width=80, font=ctk.CTkFont(family="Consolas", size=13))
+        self.old_id_entry.insert(0, "1")
+        self.old_id_entry.pack(side="left", padx=6)
+
+        ctk.CTkLabel(id_row, text="المعرف الجديد (New ID):", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=(14, 6))
+        self.new_id_entry = ctk.CTkEntry(id_row, width=80, font=ctk.CTkFont(family="Consolas", size=13))
+        self.new_id_entry.insert(0, "2")
+        self.new_id_entry.pack(side="left", padx=6)
+
+        ctk.CTkButton(id_row, text="💾 برمجة وحفظ في EEPROM", fg_color=ACCENT_TEAL, hover_color="#0f766e", font=ctk.CTkFont(size=13, weight="bold"), width=210, height=34, command=self._prog_execute_id_change).pack(side="left", padx=16)
+
+        log_card = ctk.CTkFrame(container, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        log_card.pack(fill="both", expand=True, padx=6, pady=6)
+
+        ctk.CTkLabel(log_card, text="سجل الفحص والبرمجة:", font=ctk.CTkFont(weight="bold"), text_color=TEXT_PRIMARY).pack(anchor="w", padx=12, pady=(10, 4))
+        self.prog_log_box = ctk.CTkTextbox(log_card, font=ctk.CTkFont(family="Consolas", size=12), text_color="#38bdf8")
+        self.prog_log_box.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        self._prog_log("جاهز للعمل. قم بتوصيل السيرفو واضغط على 'فحص ومسح السيرفوهات'.")
+
+    def _prog_log(self, text: str):
+        self.prog_log_box.insert("end", f"[{time.strftime('%H:%M:%S')}] {text}\n")
+        self.prog_log_box.see("end")
+
+    def _prog_scan_servos(self):
+        port = self.prog_port_var.get()
+        self._prog_log(f"بدء مسح السيرفوهات على المنفذ {port}...")
+        threading.Thread(target=lambda: self.after(0, lambda res=scan_servos(port, max_id=15): self._prog_handle_scan_results(res)), daemon=True).start()
+
+    def _prog_handle_scan_results(self, results: list):
+        if not results:
+            self._prog_log("لم يتم العثور على أي سيرفو يستجيب! تأكد من كابل التغذية وتوصيل خط البيانات.")
+        else:
+            self._prog_log(f"تم اكتشاف {len(results)} سيرفو:")
+            for s in results:
+                self._prog_log(f"  ● Servo ID {s['id']}: الموقع={s['position']} | الجهد={s['voltage']:.1f}V | الحرارة={s['temp']}°C")
+            self.old_id_entry.delete(0, "end")
+            self.old_id_entry.insert(0, str(results[0]["id"]))
+
+    def _prog_execute_id_change(self):
+        port = self.prog_port_var.get()
+        try:
+            old_id = int(self.old_id_entry.get().strip())
+            new_id = int(self.new_id_entry.get().strip())
+        except ValueError:
+            self._prog_log("خطأ: يرجى إدخال أرقام صحيحة للمعرفات!")
+            return
+        self._prog_log(f"جاري برمجة السيرفو من ID {old_id} إلى ID {new_id}...")
+        threading.Thread(target=lambda: self.after(0, lambda ok_msg=program_servo_id(port, old_id, new_id): self._prog_log(f"{'✓' if ok_msg[0] else '✗'} {ok_msg[1]}")), daemon=True).start()
+
+    # =========================================================
+    # التبويب 4: LeRobot Workflow & Automatic Terminal Launcher (Ported from V5)
+    # =========================================================
+    def _load_lerobot_profile(self) -> Dict[str, Any]:
+        default_f = "COM42" if "COM42" in self.detected_ports else (self.follower_arms[0].port if self.follower_arms else "COM42")
+        default_l = "COM41"
+        defaults = {
+            "follower_port": default_f,
+            "leader_port": default_l,
+            "follower_id": "my_follower",
+            "leader_id": "my_leader",
+            "arm_type": "so101 (SO-101)",
+            "leader_type": "esp32_as5600_leader (ESP32 COM41)",
+            "top_cam_index": 1,
+            "wrist_cam_index": 0,
+            "cam_width": 640,
+            "cam_height": 480,
+            "fps": 30,
+            "use_mjpg": False,
+            "enable_top_cam": True,
+            "enable_wrist_cam": True,
+            "repo_id": "voidstore/so101_pick_place",
+            "single_task": "Pick the target object and place it into the box",
+            "num_episodes": 50,
+            "episode_time_s": 20,
+            "reset_time_s": 5,
+            "push_to_hub": False,
+            "display_data": False,
+            "policy_type": "act",
+            "batch_size": 8,
+            "train_steps": 20000,
+            "save_freq": 5000,
+            "device": "cuda",
+        }
+        if self.lerobot_profile_path.exists():
+            try:
+                data = json.loads(self.lerobot_profile_path.read_text(encoding="utf-8"))
+                defaults.update(data)
+            except Exception:
+                pass
+        return defaults
+
+    def _save_lerobot_profile(self):
+        self._sync_lerobot_profile_from_ui()
+        self.lerobot_profile_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self.lerobot_profile_path.write_text(json.dumps(self.lerobot_profile, indent=2), encoding="utf-8")
+            self._lr_log("[✓] تم حفظ إعدادات LeRobot بنجاح (Saved LeRobot Profile).")
+            self.status_lbl.configure(text="💾 تم حفظ إعدادات LeRobot في config/lerobot_profile.json", text_color="#34d399")
+        except Exception as e:
+            self._lr_log(f"[✗] خطأ في حفظ الإعدادات: {e}")
+
+    def _sync_lerobot_profile_from_ui(self):
+        try:
+            res_parts = self.lr_res_combo.get().lower().split("x")
+            w = int(res_parts[0])
+            h = int(res_parts[1])
+        except Exception:
+            w, h = 640, 480
+
+        self.lerobot_profile.update({
+            "follower_port": self.lr_follower_port.get().strip(),
+            "leader_port": self.lr_leader_port.get().strip(),
+            "follower_id": self.lr_follower_id.get().strip() or "my_follower",
+            "leader_id": self.lr_leader_id.get().strip() or "my_leader",
+            "arm_type": self.lr_arm_type.get(),
+            "leader_type": self.lr_leader_type.get(),
+            "top_cam_index": int(self.lr_top_cam.get() or 0),
+            "wrist_cam_index": int(self.lr_wrist_cam.get() or 1),
+            "cam_width": w,
+            "cam_height": h,
+            "fps": int(self.lr_fps_entry.get() or 30),
+            "use_mjpg": bool(self.lr_mjpg_chk.get()),
+            "enable_top_cam": bool(self.lr_top_enable_chk.get()),
+            "enable_wrist_cam": bool(self.lr_wrist_enable_chk.get()),
+            "repo_id": self.lr_repo_entry.get().strip() or "voidstore/so101_pick_place",
+            "single_task": self.lr_task_entry.get().strip() or "Pick the target object and place it into the box",
+            "num_episodes": int(self.lr_episodes_entry.get() or 50),
+            "episode_time_s": int(self.lr_ep_time_entry.get() or 20),
+            "reset_time_s": int(self.lr_reset_time_entry.get() or 5),
+            "push_to_hub": bool(self.lr_push_hub_chk.get()),
+            "display_data": bool(self.lr_display_chk.get()),
+            "policy_type": self.lr_policy_combo.get(),
+            "batch_size": int(self.lr_batch_combo.get() or 8),
+            "train_steps": int(self.lr_steps_entry.get() or 20000),
+            "save_freq": int(self.lr_save_freq_entry.get() or 5000),
+            "device": self.lr_device_combo.get(),
+        })
+
+    def _safe_handoff_ports_for_lerobot(self, reason: str = "LeRobot CLI"):
+        """
+        Safe Port & Camera Handoff (Critical):
+        Automatically pauses Teleop and disconnects any active GUI serial connections
+        (FeetechBus / ESP32 COM ports) before launching a LeRobot terminal command that
+        accesses serial ports, preventing PermissionError / Port Busy.
+        """
+        released_ports = []
+        if self.teleop_active:
+            self.teleop_active = False
+            self.top_teleop_btn.configure(text="▶ بدء المزامنة (Start Teleop)", fg_color=ACCENT_GREEN)
+
+        for arm in (self.leader_arms + self.follower_arms):
+            if arm.is_connected or arm.bus or arm.esp32_driver:
+                released_ports.append(f"{arm.name} ({arm.port})")
+                if arm.bus:
+                    try:
+                        arm.bus.set_torque_all(self.motor_ids, enable=False)
+                    except Exception:
+                        pass
+                    arm.bus.close()
+                    arm.bus = None
+                if arm.esp32_driver:
+                    arm.esp32_driver.close()
+                    arm.esp32_driver = None
+                arm.is_connected = False
+                arm.torque_enabled = False
+
+        if self.is_connected:
+            self.is_connected = False
+            self.top_connect_btn.configure(text="🔌 اتصال بالكل (Connect All)", fg_color=ACCENT_BLUE)
+            self.top_teleop_btn.configure(state="disabled")
+
+        self._refresh_arm_cards()
+        self._update_joint_detail_view()
+
+        if released_ports:
+            msg = f"🔓 تم تحرير المنافذ تلقائياً ({', '.join(released_ports)}) لصالح {reason} لمنع خطأ Port Busy"
+        else:
+            msg = f"🚀 المنافذ جاهزة ومتاحة — جاري فتح نافذة الطرفية لتشغيل {reason}..."
+
+        self.status_lbl.configure(text=msg, text_color="#f59e0b")
+        self._lr_log(f"[Handoff] {msg}")
+
+    def _build_lerobot_tab(self):
+        parent = self.tab_lerobot
+        container = ctk.CTkFrame(parent, fg_color="transparent")
+        container.pack(fill="both", expand=True, padx=8, pady=6)
+
+        # تقسيم التبويب إلى عمودين: الأيسر (العتاد، المعايرة، الكاميرات، والتسجيل)، الأيمن (التدريب، التشغيل الذاتي، والكونسول)
+        left_col = ctk.CTkFrame(container, width=640, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        left_col.pack(side="left", fill="both", expand=True, padx=(0, 6), pady=0)
+
+        right_col = ctk.CTkFrame(container, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        right_col.pack(side="right", fill="both", expand=True, padx=(6, 0), pady=0)
+
+        # =====================================================
+        # العمود الأيسر - القسم 1: منافذ الأذرع ومعايرة LeRobot
+        # =====================================================
+        hw_card = ctk.CTkFrame(left_col, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        hw_card.pack(fill="x", padx=10, pady=(10, 6))
+
+        hw_hdr = ctk.CTkFrame(hw_card, fg_color="transparent")
+        hw_hdr.pack(fill="x", padx=12, pady=(8, 4))
+        ctk.CTkLabel(hw_hdr, text="1. إعدادات الأذرع ومعايرة LeRobot (Arms & Calibration)", font=ctk.CTkFont(size=13, weight="bold"), text_color=TEXT_PRIMARY).pack(side="left")
+
+        ctk.CTkButton(hw_hdr, text="💾 حفظ الإعدادات", width=110, height=26, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=self._save_lerobot_profile).pack(side="right", padx=2)
+        ctk.CTkButton(hw_hdr, text="⇄ عكس المنافذ", width=90, height=26, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=self._lr_swap_ports).pack(side="right", padx=2)
+        ctk.CTkButton(hw_hdr, text="مزامنة من تبويب 1", width=115, height=26, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=self._lr_sync_ports_from_tab1).pack(side="right", padx=2)
+
+        # Follower & Leader Port / ID / Type rows
+        r_f = ctk.CTkFrame(hw_card, fg_color="transparent")
+        r_f.pack(fill="x", padx=12, pady=3)
+        ctk.CTkLabel(r_f, text="Follower Port:", width=95, anchor="w").pack(side="left")
+        self.lr_follower_port = ctk.CTkComboBox(r_f, values=self.detected_ports, width=105)
+        self.lr_follower_port.set(self.lerobot_profile["follower_port"])
+        self.lr_follower_port.pack(side="left", padx=4)
+
+        ctk.CTkLabel(r_f, text="Follower ID:", width=80, anchor="e").pack(side="left", padx=(6, 2))
+        self.lr_follower_id = ctk.CTkEntry(r_f, width=115)
+        self.lr_follower_id.insert(0, self.lerobot_profile["follower_id"])
+        self.lr_follower_id.pack(side="left", padx=4)
+
+        ctk.CTkLabel(r_f, text="Arm Type:", width=70, anchor="e").pack(side="left", padx=(6, 2))
+        self.lr_arm_type = ctk.CTkComboBox(r_f, values=["so101 (SO-101)", "so100 (SO-100)"], width=130)
+        self.lr_arm_type.set(self.lerobot_profile["arm_type"])
+        self.lr_arm_type.pack(side="left", padx=4)
+
+        r_l = ctk.CTkFrame(hw_card, fg_color="transparent")
+        r_l.pack(fill="x", padx=12, pady=3)
+        ctk.CTkLabel(r_l, text="Leader Port:", width=95, anchor="w").pack(side="left")
+        self.lr_leader_port = ctk.CTkComboBox(r_l, values=self.detected_ports, width=105)
+        self.lr_leader_port.set(self.lerobot_profile["leader_port"])
+        self.lr_leader_port.pack(side="left", padx=4)
+
+        ctk.CTkLabel(r_l, text="Leader ID:", width=80, anchor="e").pack(side="left", padx=(6, 2))
+        self.lr_leader_id = ctk.CTkEntry(r_l, width=115)
+        self.lr_leader_id.insert(0, self.lerobot_profile["leader_id"])
+        self.lr_leader_id.pack(side="left", padx=4)
+
+        ctk.CTkLabel(r_l, text="Leader Type:", width=75, anchor="e").pack(side="left", padx=(6, 2))
+        self.lr_leader_type = ctk.CTkComboBox(
+            r_l,
+            values=["esp32_as5600_leader (ESP32 COM41)", "so101_leader (Feetech Servo)", "so100_leader (Feetech Servo)"],
+            width=185,
+        )
+        self.lr_leader_type.set(self.lerobot_profile.get("leader_type", "esp32_as5600_leader (ESP32 COM41)"))
+        self.lr_leader_type.pack(side="left", padx=4)
+
+        self.lr_calib_status_lbl = ctk.CTkLabel(hw_card, text="Cache: scanning...", font=ctk.CTkFont(size=11), text_color=TEXT_MUTED)
+        self.lr_calib_status_lbl.pack(anchor="w", padx=14, pady=(2, 0))
+
+        # Calibration & Teleop Terminal Launch Buttons
+        cal_btns = ctk.CTkFrame(hw_card, fg_color="transparent")
+        cal_btns.pack(fill="x", padx=12, pady=(6, 10))
+
+        ctk.CTkButton(
+            cal_btns, text="🎯 Calibrate Follower (Terminal)", fg_color=ACCENT_AMBER, hover_color="#92400e",
+            font=ctk.CTkFont(size=12, weight="bold"), height=32, command=self._lr_launch_calibrate_follower
+        ).pack(side="left", fill="x", expand=True, padx=(0, 4))
+
+        ctk.CTkButton(
+            cal_btns, text="🎯 Calibrate Leader (Terminal)", fg_color=ACCENT_TEAL, hover_color="#115e59",
+            font=ctk.CTkFont(size=12, weight="bold"), height=32, command=self._lr_launch_calibrate_leader
+        ).pack(side="left", fill="x", expand=True, padx=4)
+
+        ctk.CTkButton(
+            cal_btns, text="🎮 LeRobot Teleop (Terminal)", fg_color=ACCENT_BLUE, hover_color="#52525b",
+            font=ctk.CTkFont(size=12, weight="bold"), height=32, command=self._lr_launch_teleop
+        ).pack(side="left", fill="x", expand=True, padx=4)
+
+        ctk.CTkButton(
+            cal_btns, text="🔗 Sync Leader↔Follower Zero", fg_color="#27272a", hover_color="#3f3f46",
+            font=ctk.CTkFont(size=12, weight="bold"), height=32, command=self._lr_sync_leader_zero_to_follower
+        ).pack(side="left", fill="x", expand=True, padx=(4, 0))
+
+        # =====================================================
+        # العمود الأيسر - القسم 2: إعدادات الكاميرات (Top & Wrist)
+        # =====================================================
+        cam_card = ctk.CTkFrame(left_col, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        cam_card.pack(fill="x", padx=10, pady=6)
+
+        ctk.CTkLabel(cam_card, text="2. إعدادات الكاميرات لـ LeRobot (Cameras & Resolution / FPS / MJPG)", font=ctk.CTkFont(size=13, weight="bold"), text_color=TEXT_PRIMARY).pack(anchor="w", padx=12, pady=(8, 4))
+
+        c_r1 = ctk.CTkFrame(cam_card, fg_color="transparent")
+        c_r1.pack(fill="x", padx=12, pady=3)
+
+        self.lr_top_enable_chk = ctk.CTkCheckBox(c_r1, text="Top Cam Index:", width=110)
+        if self.lerobot_profile.get("enable_top_cam", True):
+            self.lr_top_enable_chk.select()
+        self.lr_top_enable_chk.pack(side="left")
+
+        self.lr_top_cam = ctk.CTkComboBox(c_r1, values=["0", "1", "2", "3", "4"], width=65)
+        self.lr_top_cam.set(str(self.lerobot_profile["top_cam_index"]))
+        self.lr_top_cam.pack(side="left", padx=4)
+
+        self.lr_wrist_enable_chk = ctk.CTkCheckBox(c_r1, text="Wrist Cam Index:", width=120)
+        if self.lerobot_profile.get("enable_wrist_cam", True):
+            self.lr_wrist_enable_chk.select()
+        self.lr_wrist_enable_chk.pack(side="left", padx=(14, 0))
+
+        self.lr_wrist_cam = ctk.CTkComboBox(c_r1, values=["0", "1", "2", "3", "4"], width=65)
+        self.lr_wrist_cam.set(str(self.lerobot_profile["wrist_cam_index"]))
+        self.lr_wrist_cam.pack(side="left", padx=4)
+
+        ctk.CTkButton(c_r1, text="⇄ تبديل", width=65, height=26, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=self._lr_swap_cameras).pack(side="right", padx=2)
+        ctk.CTkButton(c_r1, text="🔍 فحص الكاميرات", width=110, height=26, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=self._lr_scan_cameras).pack(side="right", padx=2)
+
+        c_r2 = ctk.CTkFrame(cam_card, fg_color="transparent")
+        c_r2.pack(fill="x", padx=12, pady=(3, 4))
+
+        ctk.CTkLabel(c_r2, text="Resolution:").pack(side="left")
+        res_default = f"{self.lerobot_profile.get('cam_width', 640)}x{self.lerobot_profile.get('cam_height', 480)}"
+        self.lr_res_combo = ctk.CTkComboBox(c_r2, values=["640x480", "1280x720", "320x240"], width=105)
+        self.lr_res_combo.set(res_default)
+        self.lr_res_combo.pack(side="left", padx=6)
+
+        ctk.CTkLabel(c_r2, text="FPS:").pack(side="left", padx=(10, 2))
+        self.lr_fps_entry = ctk.CTkEntry(c_r2, width=55)
+        self.lr_fps_entry.insert(0, str(self.lerobot_profile["fps"]))
+        self.lr_fps_entry.pack(side="left", padx=4)
+
+        self.lr_mjpg_chk = ctk.CTkCheckBox(c_r2, text="Force MJPG FourCC")
+        if self.lerobot_profile.get("use_mjpg", False):
+            self.lr_mjpg_chk.select()
+        self.lr_mjpg_chk.pack(side="left", padx=14)
+
+        self.lr_display_chk = ctk.CTkCheckBox(c_r2, text="Rerun Viewer (--display_data)")
+        if self.lerobot_profile.get("display_data", False):
+            self.lr_display_chk.select()
+        self.lr_display_chk.pack(side="left", padx=6)
+
+        # أزرار اختبار ومعاينة الكاميرات + شاشات العرض المصغرة
+        c_test_row = ctk.CTkFrame(cam_card, fg_color="transparent")
+        c_test_row.pack(fill="x", padx=12, pady=(2, 4))
+        ctk.CTkButton(c_test_row, text="📷 اختبار Top", width=110, height=26, fg_color=ACCENT_TEAL, hover_color="#115e59", font=ctk.CTkFont(size=11, weight="bold"), command=self._lr_test_top_camera).pack(side="left", padx=(0, 4))
+        ctk.CTkButton(c_test_row, text="📷 اختبار Wrist", width=110, height=26, fg_color=ACCENT_TEAL, hover_color="#115e59", font=ctk.CTkFont(size=11, weight="bold"), command=self._lr_test_wrist_camera).pack(side="left", padx=4)
+        ctk.CTkButton(c_test_row, text="📷 اختبار الكاميرتين معاً (Test Both)", width=210, height=26, fg_color=ACCENT_BLUE, hover_color="#52525b", font=ctk.CTkFont(size=11, weight="bold"), command=self._lr_test_both_cameras).pack(side="left", padx=4)
+        self.lr_cam_scan_lbl = ctk.CTkLabel(c_test_row, text="اضغط للاختبار والتأكد من رقم كل كاميرا", font=ctk.CTkFont(size=11), text_color=TEXT_MUTED)
+        self.lr_cam_scan_lbl.pack(side="right", padx=4)
+
+        c_prev_row = ctk.CTkFrame(cam_card, fg_color="transparent")
+        c_prev_row.pack(fill="x", padx=12, pady=(2, 8))
+
+        top_prev_box = ctk.CTkFrame(c_prev_row, fg_color="#141418", corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        top_prev_box.pack(side="left", fill="both", expand=True, padx=(0, 4))
+        self.lr_top_prev_lbl = ctk.CTkLabel(top_prev_box, text="[ Top Cam Preview ]", width=210, height=120, font=ctk.CTkFont(size=11), text_color=TEXT_MUTED)
+        self.lr_top_prev_lbl.pack(padx=4, pady=4)
+
+        wrist_prev_box = ctk.CTkFrame(c_prev_row, fg_color="#141418", corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        wrist_prev_box.pack(side="right", fill="both", expand=True, padx=(4, 0))
+        self.lr_wrist_prev_lbl = ctk.CTkLabel(wrist_prev_box, text="[ Wrist Cam Preview ]", width=210, height=120, font=ctk.CTkFont(size=11), text_color=TEXT_MUTED)
+        self.lr_wrist_prev_lbl.pack(padx=4, pady=4)
+
+        # =====================================================
+        # العمود الأيسر - القسم 3: تسجيل الحلقات (Dataset Recording)
+        # =====================================================
+        rec_card = ctk.CTkFrame(left_col, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        rec_card.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+
+        ctk.CTkLabel(rec_card, text="3. تسجيل الداتاسيت (LeRobot Dataset Recording - lerobot-record)", font=ctk.CTkFont(size=13, weight="bold"), text_color=TEXT_PRIMARY).pack(anchor="w", padx=12, pady=(8, 4))
+
+        d_r1 = ctk.CTkFrame(rec_card, fg_color="transparent")
+        d_r1.pack(fill="x", padx=12, pady=3)
+        ctk.CTkLabel(d_r1, text="Dataset Repo ID:", width=115, anchor="w").pack(side="left")
+        self.lr_repo_entry = ctk.CTkEntry(d_r1, width=250)
+        self.lr_repo_entry.insert(0, self.lerobot_profile["repo_id"])
+        self.lr_repo_entry.pack(side="left", padx=4)
+
+        self.lr_push_hub_chk = ctk.CTkCheckBox(d_r1, text="Push to HF Hub")
+        if self.lerobot_profile.get("push_to_hub", False):
+            self.lr_push_hub_chk.select()
+        self.lr_push_hub_chk.pack(side="left", padx=10)
+
+        self.lr_resume_rec_chk = ctk.CTkCheckBox(d_r1, text="Resume")
+        self.lr_resume_rec_chk.pack(side="left", padx=4)
+
+        d_r2 = ctk.CTkFrame(rec_card, fg_color="transparent")
+        d_r2.pack(fill="x", padx=12, pady=3)
+        ctk.CTkLabel(d_r2, text="Single Task:", width=115, anchor="w").pack(side="left")
+        self.lr_task_entry = ctk.CTkEntry(d_r2)
+        self.lr_task_entry.insert(0, self.lerobot_profile["single_task"])
+        self.lr_task_entry.pack(side="left", fill="x", expand=True, padx=4)
+
+        d_r3 = ctk.CTkFrame(rec_card, fg_color="transparent")
+        d_r3.pack(fill="x", padx=12, pady=4)
+        ctk.CTkLabel(d_r3, text="Episodes:").pack(side="left")
+        self.lr_episodes_entry = ctk.CTkEntry(d_r3, width=65)
+        self.lr_episodes_entry.insert(0, str(self.lerobot_profile["num_episodes"]))
+        self.lr_episodes_entry.pack(side="left", padx=4)
+
+        ctk.CTkLabel(d_r3, text="Episode Time (s):").pack(side="left", padx=(12, 2))
+        self.lr_ep_time_entry = ctk.CTkEntry(d_r3, width=60)
+        self.lr_ep_time_entry.insert(0, str(self.lerobot_profile["episode_time_s"]))
+        self.lr_ep_time_entry.pack(side="left", padx=4)
+
+        ctk.CTkLabel(d_r3, text="Reset Time (s):").pack(side="left", padx=(12, 2))
+        self.lr_reset_time_entry = ctk.CTkEntry(d_r3, width=60)
+        self.lr_reset_time_entry.insert(0, str(self.lerobot_profile["reset_time_s"]))
+        self.lr_reset_time_entry.pack(side="left", padx=4)
+
+        self.lr_manual_step_chk = ctk.CTkCheckBox(d_r3, text="تحكم يدوي بالأسهم (بدون مؤقت سريع)")
+        self.lr_manual_step_chk.select()
+        self.lr_manual_step_chk.pack(side="left", padx=12)
+
+        ctk.CTkLabel(
+            rec_card,
+            text="⌨️ مفاتيح التسجيل: [السهم اليمين →] حفظ والانتقال للتالي | [السهم الشمال ←] إلغاء وإعادة الحلقة | [Esc] إنهاء وحفظ الكل",
+            font=ctk.CTkFont(size=11), text_color="#38bdf8"
+        ).pack(anchor="w", padx=12, pady=(2, 2))
+
+        rec_btns = ctk.CTkFrame(rec_card, fg_color="transparent")
+        rec_btns.pack(fill="x", padx=12, pady=(8, 10))
+
+        ctk.CTkButton(
+            rec_btns, text="🔴 Start Dataset Recording (Open Terminal)", fg_color=ACCENT_RED, hover_color="#991b1b",
+            font=ctk.CTkFont(size=13, weight="bold"), height=36, command=self._lr_launch_record
+        ).pack(side="left", fill="x", expand=True, padx=(0, 6))
+
+        ctk.CTkButton(
+            rec_btns, text="📂 Datasets Folder", fg_color="#27272a", hover_color="#3f3f46",
+            width=130, height=36, command=lambda: self._open_folder(self.lerobot_runner.datasets_dir)
+        ).pack(side="left", padx=2)
+
+        ctk.CTkButton(
+            rec_btns, text="📦 Pack ZIP (Cloud)", fg_color="#27272a", hover_color="#3f3f46",
+            width=130, height=36, command=self._lr_pack_cloud_zip
+        ).pack(side="left", padx=(2, 0))
+
+        # =====================================================
+        # العمود الأيمن - القسم 4: تدريب الموديل (ACT Policy Training)
+        # =====================================================
+        train_card = ctk.CTkFrame(right_col, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        train_card.pack(fill="x", padx=10, pady=(10, 6))
+
+        t_hdr = ctk.CTkFrame(train_card, fg_color="transparent")
+        t_hdr.pack(fill="x", padx=12, pady=(8, 4))
+        ctk.CTkLabel(t_hdr, text="4. تدريب الذكاء الاصطناعي (LeRobot ACT Training - TF32 & AMP=False)", font=ctk.CTkFont(size=13, weight="bold"), text_color=TEXT_PRIMARY).pack(side="left")
+
+        # Training Presets
+        p_row = ctk.CTkFrame(train_card, fg_color="transparent")
+        p_row.pack(fill="x", padx=12, pady=3)
+        ctk.CTkLabel(p_row, text="Presets:", width=70, anchor="w", text_color=TEXT_MUTED).pack(side="left")
+        ctk.CTkButton(p_row, text="Fast Test (5k)", width=105, height=24, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=lambda: self._lr_set_train_preset(5000, 8)).pack(side="left", padx=3)
+        ctk.CTkButton(p_row, text="Balanced (15k)", width=110, height=24, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=lambda: self._lr_set_train_preset(15000, 16)).pack(side="left", padx=3)
+        ctk.CTkButton(p_row, text="High Precision (25k)", width=130, height=24, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=lambda: self._lr_set_train_preset(25000, 32)).pack(side="left", padx=3)
+
+        t_r1 = ctk.CTkFrame(train_card, fg_color="transparent")
+        t_r1.pack(fill="x", padx=12, pady=4)
+        ctk.CTkLabel(t_r1, text="Policy:").pack(side="left")
+        self.lr_policy_combo = ctk.CTkComboBox(t_r1, values=["act", "diffusion", "tdmpc"], width=95)
+        self.lr_policy_combo.set(self.lerobot_profile["policy_type"])
+        self.lr_policy_combo.pack(side="left", padx=4)
+
+        ctk.CTkLabel(t_r1, text="Batch Size:").pack(side="left", padx=(10, 2))
+        self.lr_batch_combo = ctk.CTkComboBox(t_r1, values=["4", "8", "16", "32", "64"], width=70)
+        self.lr_batch_combo.set(str(self.lerobot_profile["batch_size"]))
+        self.lr_batch_combo.pack(side="left", padx=4)
+
+        ctk.CTkLabel(t_r1, text="Steps:").pack(side="left", padx=(10, 2))
+        self.lr_steps_entry = ctk.CTkEntry(t_r1, width=80)
+        self.lr_steps_entry.insert(0, str(self.lerobot_profile["train_steps"]))
+        self.lr_steps_entry.pack(side="left", padx=4)
+
+        ctk.CTkLabel(t_r1, text="Save Freq:").pack(side="left", padx=(10, 2))
+        self.lr_save_freq_entry = ctk.CTkEntry(t_r1, width=70)
+        self.lr_save_freq_entry.insert(0, str(self.lerobot_profile["save_freq"]))
+        self.lr_save_freq_entry.pack(side="left", padx=4)
+
+        t_r2 = ctk.CTkFrame(train_card, fg_color="transparent")
+        t_r2.pack(fill="x", padx=12, pady=3)
+        ctk.CTkLabel(t_r2, text="Device:").pack(side="left")
+        self.lr_device_combo = ctk.CTkComboBox(t_r2, values=["cuda", "cpu"], width=85)
+        self.lr_device_combo.set(self.lerobot_profile["device"])
+        self.lr_device_combo.pack(side="left", padx=4)
+
+        self.lr_win_loader_chk = ctk.CTkCheckBox(t_r2, text="Windows Fast DataLoader (workers=0)")
+        if os.name == "nt":
+            self.lr_win_loader_chk.select()
+        self.lr_win_loader_chk.pack(side="left", padx=12)
+
+        self.lr_resume_train_chk = ctk.CTkCheckBox(t_r2, text="Resume Training")
+        self.lr_resume_train_chk.pack(side="left", padx=6)
+
+        t_btns = ctk.CTkFrame(train_card, fg_color="transparent")
+        t_btns.pack(fill="x", padx=12, pady=(6, 10))
+        ctk.CTkButton(
+            t_btns, text="🧠 Launch Local Training (Open Terminal)", fg_color=ACCENT_PURPLE, hover_color="#5b21b6",
+            font=ctk.CTkFont(size=13, weight="bold"), height=36, command=self._lr_launch_train
+        ).pack(side="left", fill="x", expand=True, padx=(0, 6))
+
+        ctk.CTkButton(
+            t_btns, text="📂 Outputs Folder", fg_color="#27272a", hover_color="#3f3f46",
+            width=130, height=36, command=lambda: self._open_folder(self.lerobot_runner.outputs_dir)
+        ).pack(side="left")
+
+        # =====================================================
+        # العمود الأيمن - القسم 5: التشغيل الذاتي (Autonomous Rollout / Eval)
+        # =====================================================
+        eval_card = ctk.CTkFrame(right_col, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        eval_card.pack(fill="x", padx=10, pady=6)
+
+        ctk.CTkLabel(eval_card, text="5. التشغيل الذاتي للموديل (Autonomous Policy Run / Rollout)", font=ctk.CTkFont(size=13, weight="bold"), text_color=TEXT_PRIMARY).pack(anchor="w", padx=12, pady=(8, 4))
+
+        e_r1 = ctk.CTkFrame(eval_card, fg_color="transparent")
+        e_r1.pack(fill="x", padx=12, pady=4)
+        ctk.CTkLabel(e_r1, text="Checkpoint:").pack(side="left")
+        self.lr_model_combo = ctk.CTkComboBox(e_r1, values=["No Models Found"], width=320)
+        self.lr_model_combo.pack(side="left", padx=6, fill="x", expand=True)
+
+        ctk.CTkButton(e_r1, text="↻ تحديث", width=70, height=28, fg_color="#27272a", hover_color="#3f3f46", command=self._lr_refresh_models).pack(side="left", padx=2)
+        ctk.CTkButton(e_r1, text="📂 اختيار مجلد", width=95, height=28, fg_color="#27272a", hover_color="#3f3f46", command=self._lr_browse_checkpoint).pack(side="left", padx=2)
+
+        e_btns = ctk.CTkFrame(eval_card, fg_color="transparent")
+        e_btns.pack(fill="x", padx=12, pady=(6, 10))
+        ctk.CTkButton(
+            e_btns, text="🚀 Run Autonomous Policy (Open Terminal)", fg_color=ACCENT_GREEN, hover_color="#166534",
+            font=ctk.CTkFont(size=13, weight="bold"), height=36, command=self._lr_launch_rollout
+        ).pack(side="left", fill="x", expand=True, padx=(0, 6))
+
+        ctk.CTkButton(
+            e_btns, text="⏹ Kill CLI Terminals", fg_color=ACCENT_RED, hover_color="#991b1b",
+            font=ctk.CTkFont(size=12, weight="bold"), width=155, height=36, command=self._lr_stop_all_processes
+        ).pack(side="left")
+
+        # =====================================================
+        # العمود الأيمن - القسم 6: سجل الأوامر والطرفية (Command Preview & Log)
+        # =====================================================
+        log_card = ctk.CTkFrame(right_col, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
+        log_card.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+
+        l_hdr = ctk.CTkFrame(log_card, fg_color="transparent")
+        l_hdr.pack(fill="x", padx=12, pady=(6, 2))
+        ctk.CTkLabel(l_hdr, text="سجل أوامر LeRobot والطرفية (Terminal Launcher Log):", font=ctk.CTkFont(size=12, weight="bold"), text_color=TEXT_MUTED).pack(side="left")
+        ctk.CTkButton(l_hdr, text="مسح السجل", width=75, height=22, fg_color="#27272a", hover_color="#3f3f46", font=ctk.CTkFont(size=11), command=lambda: self.lr_log_box.delete("1.0", "end")).pack(side="right")
+
+        self.lr_log_box = ctk.CTkTextbox(log_card, font=ctk.CTkFont(family="Consolas", size=11), fg_color="#121214", text_color="#e4e4e7")
+        self.lr_log_box.pack(fill="both", expand=True, padx=10, pady=(2, 10))
+
+        self._lr_log("جاهز. عند الضغط على أي زر (Calibrate / Teleop / Record / Train / Run Policy) سيتم فصل منافذ الواجهة تلقائياً وفتح نافذة الطرفية (CMD/PowerShell) لتنفيذ الأمر مباشرة.")
+        self._lr_refresh_calibration_cache()
+        self._lr_refresh_models()
+
+    def _lr_log(self, text: str):
+        def _append():
+            if hasattr(self, "lr_log_box") and self.winfo_exists():
+                self.lr_log_box.insert("end", f"[{time.strftime('%H:%M:%S')}] {text}\n")
+                self.lr_log_box.see("end")
+        self.after(0, _append)
+
+    def _lr_swap_cameras(self):
+        t = self.lr_top_cam.get()
+        w = self.lr_wrist_cam.get()
+        self.lr_top_cam.set(w)
+        self.lr_wrist_cam.set(t)
+        self._lr_log(f"[Cameras] تم تبديل أرقام الكاميرات: Top={w}, Wrist={t}")
+
+    def _lr_scan_cameras(self):
+        self.lr_cam_scan_lbl.configure(text="جاري فحص الكاميرات (0..4)...", text_color="#f59e0b")
+
+        def _worker():
+            try:
+                import cv2
+                try:
+                    cv2.setLogLevel(0)
+                except Exception:
+                    pass
+                found = []
+                for idx in range(5):
+                    cap = None
+                    try:
+                        cap = cv2.VideoCapture(idx)
+                        if not cap.isOpened() and platform.system() == "Windows":
+                            cap.release()
+                            cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
+                        if cap.isOpened():
+                            ret, frame = cap.read()
+                            if ret and frame is not None:
+                                h, w = frame.shape[:2]
+                                found.append((idx, w, h))
+                    except Exception:
+                        pass
+                    finally:
+                        if cap is not None:
+                            cap.release()
+
+                def _apply():
+                    if not self.winfo_exists():
+                        return
+                    if found:
+                        desc = ", ".join([f"Cam {i} ({w}x{h})" for i, w, h in found])
+                        self.lr_cam_scan_lbl.configure(text=f"متاح: {desc}", text_color="#34d399")
+                        self._lr_log(f"[Cameras] الكاميرات المكتشفة: {desc}")
+                        idx_strs = [str(i) for i, _, _ in found]
+                        self.lr_top_cam.configure(values=idx_strs)
+                        self.lr_wrist_cam.configure(values=idx_strs)
+                    else:
+                        self.lr_cam_scan_lbl.configure(text="لم يتم العثور على أي كاميرا متصلة!", text_color="#ef4444")
+                        self._lr_log("[Cameras] لم يتم العثور على أي كاميرا تعمل على المؤشرات 0..4.")
+
+                self.after(0, _apply)
+            except Exception as e:
+                self.after(0, lambda err=str(e): self.lr_cam_scan_lbl.configure(text=f"خطأ OpenCV: {err}", text_color="#ef4444"))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _lr_capture_camera_preview(self, cam_idx: int, target_lbl: ctk.CTkLabel, name: str):
+        target_lbl.configure(image=self._lr_blank_cam_img, text=f"جاري التقاط صورة من {name} (Cam {cam_idx})...", text_color="#f59e0b")
+
+        def _worker():
+            img_pil = None
+            info_txt = ""
+            err_txt = ""
+            with self._lr_cam_lock:
+                cap = None
+                try:
+                    import cv2
+                    try:
+                        cv2.setLogLevel(0)
+                    except Exception:
+                        pass
+                    cap = cv2.VideoCapture(cam_idx)
+                    if not cap.isOpened() and platform.system() == "Windows":
+                        cap.release()
+                        cap = cv2.VideoCapture(cam_idx, cv2.CAP_DSHOW)
+                    if cap.isOpened():
+                        res_parts = self.lr_res_combo.get().lower().split("x")
+                        req_w = int(res_parts[0]) if len(res_parts) == 2 else 640
+                        req_h = int(res_parts[1]) if len(res_parts) == 2 else 480
+                        cap.set(cv2.CAP_PROP_FRAME_WIDTH, req_w)
+                        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, req_h)
+                        if self.lr_mjpg_chk.get():
+                            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+                        for _ in range(6):
+                            cap.grab()
+                        ret, frame = cap.read()
+                        if ret and frame is not None:
+                            h, w = frame.shape[:2]
+                            info_txt = f"{name} (Cam {cam_idx}): {w}x{h} OK"
+                            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                            img_pil = Image.fromarray(rgb)
+                        else:
+                            err_txt = f"❌ {name} (Cam {cam_idx}): فشل قراءة الإطار"
+                    else:
+                        err_txt = f"❌ {name} (Cam {cam_idx}): غير متصلة / مشغولة"
+                except Exception as e:
+                    err_txt = f"❌ {name} (Cam {cam_idx}): {e}"
+                finally:
+                    if cap is not None:
+                        cap.release()
+
+            def _apply():
+                if not self.winfo_exists():
+                    return
+                if img_pil is not None:
+                    ctk_img = ctk.CTkImage(light_image=img_pil, dark_image=img_pil, size=(210, 120))
+                    # Keep old image alive until after widget configure to prevent TclError: image pyimageX does not exist
+                    prev_img = self._lr_cam_images.get(name)
+                    self._lr_cam_images[name] = ctk_img
+                    target_lbl.configure(image=ctk_img, text="")
+                    del prev_img
+                    self.lr_cam_scan_lbl.configure(text=info_txt, text_color="#34d399")
+                    self._lr_log(f"[Camera Test ✓] {info_txt}")
+                else:
+                    target_lbl.configure(image=self._lr_blank_cam_img, text=err_txt, text_color="#ef4444")
+                    self.lr_cam_scan_lbl.configure(text=err_txt, text_color="#ef4444")
+                    self._lr_log(f"[Camera Test ✗] {err_txt}")
+
+            self.after(0, _apply)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _lr_test_top_camera(self):
+        try:
+            idx = int(self.lr_top_cam.get().strip())
+        except ValueError:
+            idx = 0
+        self._lr_capture_camera_preview(idx, self.lr_top_prev_lbl, "Top Cam")
+
+    def _lr_test_wrist_camera(self):
+        try:
+            idx = int(self.lr_wrist_cam.get().strip())
+        except ValueError:
+            idx = 1
+        self._lr_capture_camera_preview(idx, self.lr_wrist_prev_lbl, "Wrist Cam")
+
+    def _lr_test_both_cameras(self):
+        self._lr_test_top_camera()
+        self._lr_test_wrist_camera()
+
+    def _lr_swap_ports(self):
+        fp = self.lr_follower_port.get()
+        lp = self.lr_leader_port.get()
+        self.lr_follower_port.set(lp)
+        self.lr_leader_port.set(fp)
+        self._lr_log(f"[Ports] تم عكس المنافذ: Follower={lp}, Leader={fp}")
+
+    def _lr_sync_ports_from_tab1(self):
+        if self.follower_arms:
+            self.lr_follower_port.set(self.follower_arms[0].port)
+        if self.leader_arms:
+            l_arm = self.leader_arms[0]
+            self.lr_leader_port.set(l_arm.port)
+            if l_arm.source_mode == "ESP32 Encoder" or l_arm.port.upper() == "COM41":
+                self.lr_leader_type.set("esp32_as5600_leader (ESP32 COM41)")
+            else:
+                self.lr_leader_type.set("so101_leader (Feetech Servo)")
+        self._lr_log(
+            f"[Sync] تمت مزامنة المنافذ من التبويب الأول: Follower={self.lr_follower_port.get()}, "
+            f"Leader={self.lr_leader_port.get()} [{self.lr_leader_type.get()}]"
+        )
+
+    def _lr_set_train_preset(self, steps: int, batch: int):
+        self.lr_steps_entry.delete(0, "end")
+        self.lr_steps_entry.insert(0, str(steps))
+        self.lr_batch_combo.set(str(batch))
+        self._lr_log(f"[Preset] تم اختيار إعداد التدريب: Steps={steps}, Batch Size={batch}")
+
+    def _lr_refresh_calibration_cache(self):
+        profiles = self.lerobot_runner.scan_calibration_profiles()
+        f_ids = profiles.get("follower_ids", [])
+        l_ids = profiles.get("leader_ids", [])
+        self.lr_calib_status_lbl.configure(
+            text=f"Calib Cache: F={len(f_ids)}, L={len(l_ids)}",
+            text_color="#34d399" if (f_ids or l_ids) else TEXT_MUTED
+        )
+
+    def _lr_refresh_models(self):
+        models = self.lerobot_runner.list_available_models()
+        self._available_models_map.clear()
+        names = []
+        for m in models:
+            label = f"{m['name']} ({m['path']})"
+            self._available_models_map[label] = m["path"]
+            names.append(label)
+        if not names:
+            names = ["outputs/train/act_so101_pick_place"]
+            self._available_models_map[names[0]] = str(self.lerobot_runner.outputs_dir / "act_so101_pick_place")
+        self.lr_model_combo.configure(values=names)
+        self.lr_model_combo.set(names[0])
+
+    def _lr_browse_checkpoint(self):
+        from tkinter import filedialog
+        folder = filedialog.askdirectory(title="اختر مجلد الموديل المدرب (Select Policy Checkpoint Folder)")
+        if folder:
+            valid, msg, meta = self.lerobot_runner.validate_policy_directory(folder)
+            resolved = meta.get("resolved_path", folder) if valid else folder
+            label = f"{Path(resolved).name} ({resolved})"
+            self._available_models_map[label] = resolved
+            cur_vals = list(self.lr_model_combo.cget("values"))
+            if label not in cur_vals:
+                cur_vals.insert(0, label)
+                self.lr_model_combo.configure(values=cur_vals)
+            self.lr_model_combo.set(label)
+            self._lr_log(f"[Checkpoint] Selected: {resolved} ({msg})")
+
+    def _lr_sync_leader_zero_to_follower(self):
+        """
+        Matches the ESP32 Leader's LeRobot calibration midpoint (homing_offset) directly
+        to the Follower's current physical pose so 0 movement = 0 jump and all 6 joints align.
+        """
+        self._sync_lerobot_profile_from_ui()
+        self._safe_handoff_ports_for_lerobot("Sync Leader↔Follower Zero")
+        l_port = self.lerobot_profile["leader_port"]
+        f_port = self.lerobot_profile["follower_port"]
+        l_id = self.lerobot_profile["leader_id"]
+        f_id = self.lerobot_profile["follower_id"]
+
+        def _worker():
+            try:
+                from lerobot.utils.import_utils import register_third_party_plugins
+                from lerobot.teleoperators.utils import make_teleoperator_from_config
+                from lerobot.robots.utils import make_robot_from_config
+                from lerobot.robots.so_follower.config_so_follower import SOFollowerRobotConfig
+                from lerobot_teleoperator_esp32_leader import ESP32AS5600LeaderConfig
+
+                register_third_party_plugins()
+                l = make_teleoperator_from_config(ESP32AS5600LeaderConfig(port=l_port, id=l_id))
+                l.connect(calibrate=False)
+                r = make_robot_from_config(SOFollowerRobotConfig(port=f_port, id=f_id))
+                r.bus.connect()
+
+                raw_l = {m: l._raw_12bit[m] for m in l._raw_12bit}
+                obs_f = r.bus.sync_read("Present_Position")
+                l.disconnect()
+                r.bus.disconnect()
+
+                cal_path = Path(l.calibration_fpath)
+                if cal_path.exists():
+                    cal_data = json.loads(cal_path.read_text(encoding="utf-8"))
+                else:
+                    cal_data = {
+                        m: {"id": i, "drive_mode": 0 if i in (1, 5) else 1, "homing_offset": 0, "range_min": 0, "range_max": 4095}
+                        for i, m in enumerate(["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"], start=1)
+                    }
+
+                for m in ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]:
+                    invert = (cal_data[m]["drive_mode"] == 1)
+                    f_deg = float(obs_f[m])
+                    deg = -f_deg if invert else f_deg
+                    mid = float(raw_l[m]) - (deg * 4095.0 / 360.0)
+                    cal_data[m]["homing_offset"] = int(round(2047.0 - mid))
+                    if m == "wrist_roll":
+                        cal_data[m]["range_min"] = 0
+                        cal_data[m]["range_max"] = 4095
+
+                cal_path.parent.mkdir(parents=True, exist_ok=True)
+                cal_path.write_text(json.dumps(cal_data, indent=4), encoding="utf-8")
+                self._lr_log(f"[Sync Zero ✓] تمت مطابقة معايير LeRobot للـ Leader ({l_port}) مع Follower ({f_port}) بنجاح!")
+                self.after(0, lambda: self.status_lbl.configure(
+                    text="🎯 تمت مطابقة صفر الـ Leader مع الـ Follower في LeRobot بنجاح!", text_color="#34d399"
+                ))
+            except Exception as e:
+                self._lr_log(f"[Sync Zero ✗] خطأ أثناء المطابقة: {e}")
+                self.after(0, lambda err=str(e): self.status_lbl.configure(text=f"خطأ في المطابقة: {err}", text_color="#ef4444"))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _lr_launch_calibrate_follower(self):
+        self._sync_lerobot_profile_from_ui()
+        self._safe_handoff_ports_for_lerobot("LeRobot Calibrate Follower")
+        cmd = self.lerobot_runner.build_calibrate_command(
+            mode="follower",
+            port=self.lerobot_profile["follower_port"],
+            arm_id=self.lerobot_profile["follower_id"],
+            arm_type=self.lerobot_profile["arm_type"],
+        )
+        self.lerobot_runner.run_command_in_terminal(
+            cmd,
+            window_title="LeRobot Calibrate Follower Arm",
+            on_finished=lambda rc: self.after(0, self._lr_refresh_calibration_cache),
+        )
+
+    def _lr_launch_calibrate_leader(self):
+        self._sync_lerobot_profile_from_ui()
+        self._safe_handoff_ports_for_lerobot("LeRobot Calibrate Leader")
+        cmd = self.lerobot_runner.build_calibrate_command(
+            mode="leader",
+            port=self.lerobot_profile["leader_port"],
+            arm_id=self.lerobot_profile["leader_id"],
+            arm_type=self.lerobot_profile["arm_type"],
+            leader_type=self.lerobot_profile.get("leader_type"),
+        )
+        self.lerobot_runner.run_command_in_terminal(
+            cmd,
+            window_title="LeRobot Calibrate Leader Arm",
+            on_finished=lambda rc: self.after(0, self._lr_refresh_calibration_cache),
+        )
+
+    def _lr_launch_teleop(self):
+        self._sync_lerobot_profile_from_ui()
+        self._safe_handoff_ports_for_lerobot("LeRobot Live Teleoperate")
+        cmd = self.lerobot_runner.build_teleoperate_command(
+            follower_port=self.lerobot_profile["follower_port"],
+            leader_port=self.lerobot_profile["leader_port"],
+            follower_id=self.lerobot_profile["follower_id"],
+            leader_id=self.lerobot_profile["leader_id"],
+            arm_type=self.lerobot_profile["arm_type"],
+            leader_type=self.lerobot_profile.get("leader_type"),
+            fps=max(30, self.lerobot_profile["fps"]),
+            display_data=self.lerobot_profile["display_data"],
+        )
+        self.lerobot_runner.run_command_in_terminal(cmd, window_title="LeRobot Live Teleoperation")
+
+    def _lr_launch_record(self):
+        self._sync_lerobot_profile_from_ui()
+        self._safe_handoff_ports_for_lerobot("LeRobot Dataset Recording")
+        manual_step = bool(self.lr_manual_step_chk.get())
+        ep_time = 600 if manual_step else self.lerobot_profile["episode_time_s"]
+        rst_time = 600 if manual_step else self.lerobot_profile["reset_time_s"]
+        cmd = self.lerobot_runner.build_record_command(
+            follower_port=self.lerobot_profile["follower_port"],
+            leader_port=self.lerobot_profile["leader_port"],
+            follower_id=self.lerobot_profile["follower_id"],
+            leader_id=self.lerobot_profile["leader_id"],
+            arm_type=self.lerobot_profile["arm_type"],
+            leader_type=self.lerobot_profile.get("leader_type"),
+            top_cam_idx=self.lerobot_profile["top_cam_index"],
+            wrist_cam_idx=self.lerobot_profile["wrist_cam_index"],
+            width=self.lerobot_profile["cam_width"],
+            height=self.lerobot_profile["cam_height"],
+            fps=self.lerobot_profile["fps"],
+            use_mjpg=self.lerobot_profile["use_mjpg"],
+            enable_top_cam=self.lerobot_profile["enable_top_cam"],
+            enable_wrist_cam=self.lerobot_profile["enable_wrist_cam"],
+            repo_id=self.lerobot_profile["repo_id"],
+            single_task=self.lerobot_profile["single_task"],
+            num_episodes=self.lerobot_profile["num_episodes"],
+            episode_time_s=ep_time,
+            reset_time_s=rst_time,
+            push_to_hub=self.lerobot_profile["push_to_hub"],
+            display_data=self.lerobot_profile["display_data"],
+            resume=bool(self.lr_resume_rec_chk.get()),
+        )
+        self.lerobot_runner.run_command_in_terminal(cmd, window_title="LeRobot Dataset Recording")
+
+    def _lr_launch_train(self):
+        self._sync_lerobot_profile_from_ui()
+        workers = 0 if (os.name == "nt" and self.lr_win_loader_chk.get()) else 4
+        cmd = self.lerobot_runner.build_train_command(
+            repo_id=self.lerobot_profile["repo_id"],
+            policy_type=self.lerobot_profile["policy_type"],
+            batch_size=self.lerobot_profile["batch_size"],
+            steps=self.lerobot_profile["train_steps"],
+            save_freq=self.lerobot_profile["save_freq"],
+            num_workers=workers,
+            device=self.lerobot_profile["device"],
+            resume=bool(self.lr_resume_train_chk.get()),
+        )
+        self.lerobot_runner.run_command_in_terminal(
+            cmd,
+            window_title="LeRobot ACT Policy Training",
+            on_finished=lambda rc: self.after(0, self._lr_refresh_models),
+        )
+
+    def _lr_launch_rollout(self):
+        self._sync_lerobot_profile_from_ui()
+        selected = self.lr_model_combo.get().strip()
+        policy_path = self._available_models_map.get(selected, selected)
+        if "(" in policy_path and policy_path.endswith(")"):
+            policy_path = policy_path.split("(")[-1][:-1].strip()
+
+        if not Path(policy_path).exists():
+            msg = f"❌ الموديل غير موجود في المسار: {policy_path}. اختر موديل مدرب واضغط ↻ تحديث!"
+            self._lr_log(msg)
+            self.status_lbl.configure(text=msg, text_color="#ef4444")
+            return
+
+        self._safe_handoff_ports_for_lerobot("LeRobot Autonomous Policy Rollout")
+        cmd = self.lerobot_runner.build_rollout_command(
+            policy_path=policy_path,
+            follower_port=self.lerobot_profile["follower_port"],
+            follower_id=self.lerobot_profile["follower_id"],
+            arm_type=self.lerobot_profile["arm_type"],
+            top_cam_idx=self.lerobot_profile["top_cam_index"],
+            wrist_cam_idx=self.lerobot_profile["wrist_cam_index"],
+            width=self.lerobot_profile["cam_width"],
+            height=self.lerobot_profile["cam_height"],
+            fps=self.lerobot_profile["fps"],
+            use_mjpg=self.lerobot_profile["use_mjpg"],
+            enable_top_cam=self.lerobot_profile["enable_top_cam"],
+            enable_wrist_cam=self.lerobot_profile["enable_wrist_cam"],
+            task=self.lerobot_profile["single_task"],
+            repo_id=self.lerobot_profile["repo_id"],
+            num_episodes=10,
+            episode_time_s=max(20, self.lerobot_profile["episode_time_s"]),
+            display_data=self.lerobot_profile["display_data"],
+        )
+        self.lerobot_runner.run_command_in_terminal(cmd, window_title="LeRobot Autonomous Policy Rollout")
+
+    def _lr_pack_cloud_zip(self):
+        self._sync_lerobot_profile_from_ui()
+        ok, msg, zip_path = self.lerobot_runner.pack_dataset_to_zip(self.lerobot_profile["repo_id"])
+        self._lr_log(f"[Cloud Packager] {msg}")
+        self.status_lbl.configure(text=msg, text_color="#34d399" if ok else "#ef4444")
+
+    def _lr_stop_all_processes(self):
+        cnt = self.lerobot_runner.terminate_active_processes()
+        self.status_lbl.configure(text=f"⏹ تم إيقاف {cnt} عملية طرفية لـ LeRobot.", text_color="#f59e0b")
+
+    def _open_folder(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
+        try:
+            if platform.system() == "Windows":
+                os.startfile(str(path))
+            elif platform.system() == "Darwin":
+                subprocess.run(["open", str(path)])
+            else:
+                subprocess.run(["xdg-open", str(path)])
+        except Exception as e:
+            self._lr_log(f"[!] تعذر فتح المجلد: {e}")
+
+    # =========================================================
+    # التبويب 5: محرر ورافع فيرموير ESP32 (COM41)
+    # =========================================================
+    def _build_esp32_firmware_tab(self):
+        f = self.tab_esp32_fw
+        self.esp_pio_dir = r"D:\projekt\ARM\incoder arm\test2"
+        self.esp_fw_path = os.path.join(self.esp_pio_dir, "src", "main.cpp")
+        self.esp_local_mirror = os.path.join(os.path.dirname(os.path.abspath(__file__)), "firmware", "esp32_as5600_leader", "main.cpp")
+        self.esp_pio_exe = os.path.join(os.environ.get("USERPROFILE", ""), ".platformio", "penv", "Scripts", "pio.exe")
+
+        top = ctk.CTkFrame(f, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        top.pack(fill="x", padx=12, pady=(10, 6))
+
+        ctk.CTkLabel(top, text="منفذ ESP32 (COM):", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=(12, 6), pady=10)
+        fw_ports = list(self.detected_ports)
+        if "COM41" not in fw_ports:
+            fw_ports.insert(0, "COM41")
+        self.esp_fw_port_var = ctk.StringVar(value="COM41")
+        self.esp_fw_port_combo = ctk.CTkComboBox(top, values=fw_ports, variable=self.esp_fw_port_var, width=105)
+        self.esp_fw_port_combo.pack(side="left", padx=4)
+
+        ctk.CTkButton(top, text="📂 تحميل الكود", width=120, fg_color="#334155", hover_color="#475569", command=self._esp_fw_load).pack(side="left", padx=6)
+        ctk.CTkButton(top, text="💾 حفظ الكود", width=120, fg_color=ACCENT_TEAL, hover_color="#0f766e", command=self._esp_fw_save).pack(side="left", padx=6)
+        self.esp_upload_btn = ctk.CTkButton(
+            top, text="🚀 بناء ورفع للـ ESP32 (Upload)", width=210, fg_color=ACCENT_BLUE, hover_color="#52525b",
+            font=ctk.CTkFont(weight="bold"), command=self._esp_fw_upload
+        )
+        self.esp_upload_btn.pack(side="left", padx=10)
+
+        self.esp_fw_status = ctk.CTkLabel(top, text="جاهز للتعديل والرفع على COM41", text_color="#38bdf8")
+        self.esp_fw_status.pack(side="right", padx=14)
+
+        # تقسيم المحرر وسجل الرفع
+        body = ctk.CTkFrame(f, fg_color="transparent")
+        body.pack(fill="both", expand=True, padx=12, pady=6)
+
+        ed_card = ctk.CTkFrame(body, fg_color=CARD_BG, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        ed_card.pack(side="left", fill="both", expand=True, padx=(0, 6))
+        ctk.CTkLabel(ed_card, text="كود الفيرموير (src/main.cpp - AS5600 12-bit + Magnet Diagnostics):", font=ctk.CTkFont(size=12, weight="bold"), text_color=TEXT_MUTED).pack(anchor="w", padx=10, pady=(8, 4))
+        self.esp_fw_editor = ctk.CTkTextbox(ed_card, font=ctk.CTkFont(family="Consolas", size=12), text_color="#e2e8f0")
+        self.esp_fw_editor.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+        log_card = ctk.CTkFrame(body, width=420, fg_color=CARD_HEADER, corner_radius=8, border_width=1, border_color=BORDER_COLOR)
+        log_card.pack(side="right", fill="both", padx=(6, 0))
+        ctk.CTkLabel(log_card, text="سجل البناء والرفع (PlatformIO Output):", font=ctk.CTkFont(size=12, weight="bold"), text_color=TEXT_MUTED).pack(anchor="w", padx=10, pady=(8, 4))
+        self.esp_fw_log = ctk.CTkTextbox(log_card, width=400, font=ctk.CTkFont(family="Consolas", size=11), text_color="#38bdf8")
+        self.esp_fw_log.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+
+        self._esp_fw_load()
+
+    def _esp_fw_append_log(self, msg: str):
+        self.esp_fw_log.insert("end", msg + "\n")
+        self.esp_fw_log.see("end")
+
+    def _esp_fw_load(self):
+        target_path = self.esp_fw_path if os.path.exists(self.esp_fw_path) else self.esp_local_mirror
+        if os.path.exists(target_path):
+            try:
+                with open(target_path, "r", encoding="utf-8") as fp:
+                    code = fp.read()
+                self.esp_fw_editor.delete("1.0", "end")
+                self.esp_fw_editor.insert("1.0", code)
+                self._esp_fw_append_log(f"[✓] تم تحميل الكود من: {target_path}")
+            except Exception as e:
+                self._esp_fw_append_log(f"[✗] خطأ في تحميل الملف: {e}")
+        else:
+            self._esp_fw_append_log(f"[!] الملف غير موجود: {self.esp_fw_path}")
+
+    def _esp_fw_save(self):
+        code = self.esp_fw_editor.get("1.0", "end-1c")
+        try:
+            if os.path.exists(os.path.dirname(self.esp_fw_path)):
+                with open(self.esp_fw_path, "w", encoding="utf-8") as fp:
+                    fp.write(code)
+            os.makedirs(os.path.dirname(self.esp_local_mirror), exist_ok=True)
+            with open(self.esp_local_mirror, "w", encoding="utf-8") as fp:
+                fp.write(code)
+            self._esp_fw_append_log("[✓] تم حفظ التعديلات في المشروع والنسخة الاحتياطية بنجاح.")
+            self.esp_fw_status.configure(text="تم الحفظ بنجاح ✓", text_color="#34d399")
+        except Exception as e:
+            self._esp_fw_append_log(f"[✗] خطأ في الحفظ: {e}")
+
+    def _esp_fw_upload(self):
+        self._esp_fw_save()
+        port = self.esp_fw_port_var.get().strip() or "COM41"
+        self.esp_upload_btn.configure(state="disabled")
+        self.esp_fw_status.configure(text=f"جاري التحضير والرفع على {port}...", text_color="#f59e0b")
+
+        # تحرير المنفذ تلقائياً إذا كان متصلاً كـ Leader قبل الرفع
+        was_connected_arms = []
+        for arm in self.leader_arms:
+            if arm.is_connected and arm.port.upper() == port.upper():
+                was_connected_arms.append(arm)
+                if arm.esp32_driver:
+                    arm.esp32_driver.close()
+                    arm.esp32_driver = None
+                if arm.bus:
+                    arm.bus.close()
+                    arm.bus = None
+                arm.is_connected = False
+                self._esp_fw_append_log(f"[*] تم فصل {arm.name} ({port}) مؤقتاً لإتاحة الرفع...")
+
+        self._refresh_arm_cards()
+
+        def _worker():
+            pio_cmd = self.esp_pio_exe if os.path.exists(self.esp_pio_exe) else "pio"
+            cmd = [pio_cmd, "run", "-d", self.esp_pio_dir, "-t", "upload", "--upload-port", port]
+            self.after(0, lambda: self._esp_fw_append_log(f"[*] تشغيل: {' '.join(cmd)}"))
+            try:
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                for line in proc.stdout:
+                    ln = line.rstrip()
+                    if ln:
+                        self.after(0, lambda s=ln: self._esp_fw_append_log(s))
+                rc = proc.wait()
+                if rc == 0:
+                    self.after(0, lambda: self._esp_fw_on_upload_done(True, port, was_connected_arms))
+                else:
+                    self.after(0, lambda: self._esp_fw_on_upload_done(False, port, was_connected_arms))
+            except Exception as e:
+                self.after(0, lambda err=str(e): self._esp_fw_append_log(f"[✗] تعذر تشغيل PlatformIO: {err}"))
+                self.after(0, lambda: self._esp_fw_on_upload_done(False, port, was_connected_arms))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _esp_fw_on_upload_done(self, ok: bool, port: str, was_connected_arms: list):
+        self.esp_upload_btn.configure(state="normal")
+        if ok:
+            self._esp_fw_append_log(f"[✓✓✓] تم رفع الفيرموير بنجاح على {port}!")
+            self.esp_fw_status.configure(text=f"تم الرفع بنجاح على {port} ✓", text_color="#34d399")
+            if was_connected_arms:
+                self.after(1500, lambda: self._reconnect_esp32_arms(was_connected_arms))
+        else:
+            self._esp_fw_append_log(f"[✗] فشل الرفع على {port}. تأكد من عدم فتح المنفذ في برنامج آخر.")
+            self.esp_fw_status.configure(text=f"فشل الرفع على {port}", text_color="#ef4444")
+
+    def _reconnect_esp32_arms(self, arms_list: list):
+        for arm in arms_list:
+            if arm.source_mode == "ESP32 Encoder":
+                arm.esp32_driver = ESP32EncoderLeader(arm.port, self.motor_ids, baudrate=115200)
+                if arm.esp32_driver.connect():
+                    arm.is_connected = True
+                    self._esp_fw_append_log(f"[✓] تمت إعادة توصيل {arm.name} على {arm.port} تلقائياً.")
+        self._refresh_arm_cards()
+
+    # =========================================================
+    # المحرك المتزامن للتحكم في الأذرع (Hardware Sync Engine)
+    # =========================================================
+    def _refresh_ports(self):
+        self.detected_ports = get_available_ports()
+        if "COM41" not in self.detected_ports:
+            self.detected_ports.insert(0, "COM41")
+        self._refresh_arm_cards()
+        self.prog_port_combo.configure(values=self.detected_ports)
+        self.lr_follower_port.configure(values=self.detected_ports)
+        self.lr_leader_port.configure(values=self.detected_ports)
+        self.esp_fw_port_combo.configure(values=self.detected_ports)
+
+    def toggle_connect_all(self):
+        if not self.is_connected:
+            all_arms = self.leader_arms + self.follower_arms
+            connected_any = False
+
+            for arm in all_arms:
+                if arm.arm_type == "Leader" and arm.source_mode == "ESP32 Encoder":
+                    arm.esp32_driver = ESP32EncoderLeader(arm.port, self.motor_ids, baudrate=115200)
+                    if arm.esp32_driver.connect():
+                        arm.is_connected = True
+                        arm.torque_enabled = False
+                        connected_any = True
+                    else:
+                        arm.is_connected = False
+                        arm.esp32_driver = None
+                else:
+                    arm.bus = FeetechBus(arm.port, baudrate=1000000, timeout=0.02)
+                    if arm.bus.connect():
+                        arm.is_connected = True
+                        connected_any = True
+                        arm.bus.set_torque_all(self.motor_ids, enable=False)
+                        arm.torque_enabled = False
+                        for m in self.motor_ids:
+                            arm.bus.set_profile(m, speed=arm.joint_speeds.get(m, 1200), acc=40)
+                            arm.min_12bit[m] = 0
+                            arm.max_12bit[m] = 4095
+                        arm.bus.start_telemetry_polling(self.motor_ids, hz=20.0)
+                    else:
+                        arm.is_connected = False
+                        arm.bus = None
+
+            if connected_any:
+                self.is_connected = True
+                self.top_connect_btn.configure(text="قطع الاتصال (Disconnect All)", fg_color=ACCENT_RED)
+                self.top_teleop_btn.configure(state="normal")
+                self.status_lbl.configure(
+                    text="● تم الاتصال بالأذرع (العزم مفصول) - اضبط الوضعيات واضغط معايرة",
+                    text_color="#38bdf8"
+                )
+            else:
+                self.status_lbl.configure(text="فشل الاتصال بأي ذراع. تحقق من الكابلات.", text_color="#ef4444")
+            self._refresh_arm_cards()
+            self._update_joint_detail_view()
+        else:
+            self.emergency_stop()
+            for arm in (self.leader_arms + self.follower_arms):
+                if arm.bus:
+                    arm.bus.close()
+                if arm.esp32_driver:
+                    arm.esp32_driver.close()
+                arm.bus = None
+                arm.esp32_driver = None
+                arm.is_connected = False
+                arm.torque_enabled = False
+            self.is_connected = False
+            self.top_connect_btn.configure(text="🔌 اتصال بالكل (Connect All)", fg_color=ACCENT_BLUE)
+            self.top_teleop_btn.configure(state="disabled")
+            self.status_lbl.configure(text="● العتاد: غير متصل", text_color=TEXT_MUTED)
+            self._refresh_arm_cards()
+            self._update_joint_detail_view()
+
+    def toggle_teleop(self):
+        if not self.teleop_active:
+            ref_leader = self.leader_arms[0] if self.leader_arms else None
+            for f_arm in self.follower_arms:
+                if f_arm.is_connected and f_arm.bus:
+                    # أمان: لو لم يتم تصفير الذراع بعد، نصفره تلقائياً على الوضعية الحالية حتى لا يقفز فجأة!
+                    if not f_arm.is_home_calibrated and ref_leader:
+                        for m in self.motor_ids:
+                            l_c = int(round(ref_leader.continuous_positions.get(m, ref_leader.positions.get(m, 2048))))
+                            f_p = f_arm.bus.read_position(m) or f_arm.positions.get(m, 2048)
+                            ref_leader.home_12bit[m] = l_c
+                            f_arm.home_12bit[m] = f_p
+                            f_arm.zero_offsets[m] = f_p - l_c
+                            f_arm.filtered_targets[m] = float(f_p)
+                            f_arm.last_sent_targets[m] = int(f_p)
+                        f_arm.is_home_calibrated = True
+                    if not f_arm.torque_enabled:
+                        f_arm.torque_enabled = True
+                        f_arm.bus.set_torque_all(self.motor_ids, enable=True)
+            self.teleop_active = True
+            self.top_teleop_btn.configure(text="⏹ إيقاف المزامنة (Stop Teleop)", fg_color=ACCENT_RED)
+        else:
+            self.teleop_active = False
+            self.top_teleop_btn.configure(text="▶ بدء المزامنة (Start Teleop)", fg_color=ACCENT_GREEN)
+
+    def emergency_stop(self):
+        self.teleop_active = False
+        self.lerobot_runner.terminate_active_processes()
+        for arm in (self.leader_arms + self.follower_arms):
+            arm.torque_enabled = False
+            if arm.bus and arm.bus.is_open:
+                arm.bus.set_torque_all(self.motor_ids, enable=False)
+        self.top_teleop_btn.configure(text="▶ بدء المزامنة (Start Teleop)", fg_color=ACCENT_GREEN)
+        self.status_lbl.configure(text="🚨 تم فصل عزم جميع الأذرع وإيقاف العمليات فوراً (E-STOP)!", text_color="#ef4444")
+        self._update_joint_detail_view()
+
+    def _start_engine_threads(self):
+        threading.Thread(target=self._multi_arm_sync_loop, daemon=True).start()
+        self._refresh_gui_loop()
+
+    def _multi_arm_sync_loop(self):
+        last_t = time.perf_counter()
+        while not self.stop_requested:
+            t0 = time.perf_counter()
+
+            if self.is_connected:
+                # 1. قراءة مواضع القادة (12-bit + مسح Min/Max إذا كان مفعلاً)
+                for l_arm in self.leader_arms:
+                    if not l_arm.is_connected:
+                        continue
+                    if l_arm.source_mode == "ESP32 Encoder" and l_arm.esp32_driver:
+                        raw_esp = l_arm.esp32_driver.read_raw_positions()
+                        cont_esp = l_arm.esp32_driver.read_continuous_positions()
+                        for m in self.motor_ids:
+                            if raw_esp.get(m) is not None:
+                                l_arm.positions[m] = raw_esp[m]
+                                l_arm.continuous_positions[m] = cont_esp.get(m, float(raw_esp[m]))
+                            if l_arm.is_scanning_minmax:
+                                l_arm.min_12bit[m] = l_arm.esp32_driver.min_12bit[m]
+                                l_arm.max_12bit[m] = l_arm.esp32_driver.max_12bit[m]
+                    elif l_arm.bus:
+                        for m in self.motor_ids:
+                            p = l_arm.bus.telemetry[m].position
+                            l_arm.positions[m] = p
+                            l_arm.continuous_positions[m] = float(p)
+                            if l_arm.is_scanning_minmax:
+                                if p < l_arm.min_12bit[m]: l_arm.min_12bit[m] = p
+                                if p > l_arm.max_12bit[m]: l_arm.max_12bit[m] = p
+
+                primary_leader = self.leader_arms[0] if self.leader_arms else None
+
+                # 2. حساب الأهداف الـ 12-بت المستمرة (بدون حد 4000 للإنكودر + مقياس Scale + حماية سرعة قصوى)
+                if primary_leader:
+                    for f_arm in self.follower_arms:
+                        targets = {}
+                        for m in self.motor_ids:
+                            l_cont = primary_leader.continuous_positions.get(m, float(primary_leader.positions.get(m, 2048)))
+                            dir_val = primary_leader.directions.get(m, 1) * f_arm.directions.get(m, 1)
+                            scale_val = primary_leader.joint_scales.get(m, 1.0) * f_arm.joint_scales.get(m, 1.0)
+                            f_min = max(0, f_arm.min_12bit.get(m, 0))
+                            f_max = min(4095, f_arm.max_12bit.get(m, 4095))
+                            if f_max <= f_min + 100:
+                                f_min, f_max = 0, 4095
+
+                            l_home = primary_leader.home_12bit.get(m, 2048)
+                            f_home = f_arm.home_12bit.get(m, 2048)
+
+                            delta_12bit = (l_cont - l_home) * dir_val * scale_val
+                            raw_target = max(float(f_min), min(float(f_max), f_home + delta_12bit))
+
+                            # تنعيم EMA + حد أقصى للخطوة (Safety Max Step = 45)
+                            prev = f_arm.filtered_targets[m]
+                            smoothed = (0.45 * raw_target) + (0.55 * prev)
+                            step_diff = smoothed - prev
+                            if abs(step_diff) > 45.0:
+                                smoothed = prev + (45.0 if step_diff > 0 else -45.0)
+                            smoothed = max(float(f_min), min(float(f_max), smoothed))
+                            f_arm.filtered_targets[m] = smoothed
+
+                            clamped = max(f_min, min(f_max, int(round(smoothed))))
+                            f_arm.mapped_targets[m] = clamped
+
+                            if abs(clamped - f_arm.last_sent_targets[m]) >= 1:
+                                targets[m] = clamped
+                                f_arm.last_sent_targets[m] = clamped
+                            else:
+                                targets[m] = f_arm.last_sent_targets[m]
+
+                        if self.teleop_active and f_arm.is_connected and f_arm.bus and f_arm.torque_enabled:
+                            f_arm.bus.sync_write_positions(targets)
+
+                # 3. تحديث مواضع التوابع + مسح البداية والنهاية بالـ 12-بت إذا كان مفعلاً
+                for f_arm in self.follower_arms:
+                    if f_arm.is_connected and f_arm.bus:
+                        for m in self.motor_ids:
+                            p = f_arm.bus.telemetry[m].position
+                            f_arm.positions[m] = p
+                            f_arm.continuous_positions[m] = float(p)
+                            if f_arm.is_scanning_minmax:
+                                if p < f_arm.min_12bit[m]: f_arm.min_12bit[m] = p
+                                if p > f_arm.max_12bit[m]: f_arm.max_12bit[m] = p
+
+            dt = time.perf_counter() - last_t
+            last_t = time.perf_counter()
+            if dt > 0:
+                self.loop_hz = 0.9 * self.loop_hz + 0.1 * (1.0 / dt)
+
+            time.sleep(max(0.001, 0.025 - (time.perf_counter() - t0)))
+
+    def _refresh_gui_loop(self):
+        if self.is_connected:
+            mode = "🔴 مزامنة نشطة" if self.teleop_active else "🟢 جاهز (العزم متوقف)"
+            self.status_lbl.configure(
+                text=f"● متصل | التردد: {self.loop_hz:4.1f} Hz | الحالة: {mode}",
+                text_color="#34d399" if self.teleop_active else "#38bdf8"
+            )
+
+        self._update_joint_detail_view()
+
+        # تحديث جدول التبويب الثاني (مواتير أو إنكودرز ESP32 مع حالة المغناطيس بالعربية)
+        sel_name = self.tel_arm_var.get()
+        target_arm = next((a for a in (self.leader_arms + self.follower_arms) if a.name == sel_name), None)
+        if target_arm and target_arm.arm_type == "Leader" and target_arm.source_mode == "ESP32 Encoder" and target_arm.esp32_driver:
+            for i, m in enumerate(self.motor_ids):
+                lbl_ar, col_hex, st_b, agc_v, raw_a = target_arm.esp32_driver.get_magnet_health(m)
+                pos_12 = target_arm.positions.get(m, 2048)
+                row = self.tel_rows[i]
+                row["stat"].configure(text="ONLINE" if raw_a >= 0 else "OFFLINE", text_color="#34d399" if raw_a >= 0 else "#ef4444")
+                row["pos"].configure(text=f"Enc{i}: {pos_12:4d} (Raw:{raw_a})")
+                row["bar"].set(max(0.0, min(1.0, pos_12 / 4095.0)))
+                row["load"].configure(text=lbl_ar, text_color=col_hex)
+                row["cur"].configure(text=f"AGC: {agc_v if agc_v >= 0 else '--'}")
+                row["volt"].configure(text=f"ST: {hex(st_b) if st_b >= 0 else '--'}")
+                row["temp"].configure(text="12-bit")
+        elif target_arm and target_arm.bus and target_arm.bus.is_open:
+            for i, m in enumerate(self.motor_ids):
+                tel = target_arm.bus.telemetry[m]
+                row = self.tel_rows[i]
+                if tel.online:
+                    row["stat"].configure(text="ONLINE", text_color="#34d399")
+                    row["pos"].configure(text=f"{tel.position:4d} ({tel.angle_deg:5.1f}°)")
+                    row["bar"].set(tel.position / 4095.0)
+                    row["load"].configure(text=f"{tel.load_pct:+6.1f} %", text_color=TEXT_PRIMARY)
+                    row["cur"].configure(text=f"{tel.current_ma:6.1f} mA")
+                    row["volt"].configure(text=f"{tel.voltage_v:4.1f} V")
+                    row["temp"].configure(text=f"{tel.temperature_c:2d} °C")
+                else:
+                    row["stat"].configure(text="OFFLINE", text_color=TEXT_MUTED)
+
+        self.after(50, self._refresh_gui_loop)
+
+    def on_close(self):
+        self.stop_requested = True
+        self.emergency_stop()
+        for arm in (self.leader_arms + self.follower_arms):
+            if arm.bus:
+                arm.bus.close()
+            if arm.esp32_driver:
+                arm.esp32_driver.close()
+        self.destroy()
+
+
+if __name__ == "__main__":
+    app = RoboIStudioV7()
+    app.protocol("WM_DELETE_WINDOW", app.on_close)
+    app.mainloop()
