@@ -4,10 +4,15 @@ import serial
 from typing import List, Optional, Tuple
 
 SMS_STS_ID = 5                # EEPROM Register 5 (Servo ID)
+SMS_STS_BAUDRATE = 6          # EEPROM Register 6 (0=1,000,000)
 SMS_STS_RETURN_DELAY = 7      # EEPROM Register 7 (Return Delay Time)
 SMS_STS_MIN_ANGLE_LIMIT = 9   # EEPROM Register 9..10 (Min Angle 0..4095)
 SMS_STS_MAX_ANGLE_LIMIT = 11  # EEPROM Register 11..12 (Max Angle 0..4095)
+SMS_STS_MAX_TEMP = 13         # EEPROM Register 13 (Max Temp 80C)
+SMS_STS_MAX_VOLTAGE = 14      # EEPROM Register 14 (140 = 14.0V)
+SMS_STS_MIN_VOLTAGE = 15      # EEPROM Register 15 (40 = 4.0V)
 SMS_STS_MAX_TORQUE = 16       # EEPROM Register 16..17 (Max Torque 0..1000)
+SMS_STS_PHASE = 18            # EEPROM Register 18 (Phase)
 SMS_STS_P_COEFF = 21          # EEPROM Register 21 (P)
 SMS_STS_D_COEFF = 22          # EEPROM Register 22 (D)
 SMS_STS_I_COEFF = 23          # EEPROM Register 23 (I)
@@ -18,6 +23,7 @@ SMS_STS_OPERATING_MODE = 33   # EEPROM Register 33 (0=Position)
 SMS_STS_TORQUE_ENABLE = 40    # RAM Register 40 (Torque Enable)
 SMS_STS_ACC = 41              # RAM Register 41 (Acceleration)
 SMS_STS_GOAL_SPEED = 46       # RAM Register 46..47 (Goal Speed)
+SMS_STS_TORQUE_LIMIT = 48     # RAM Register 48..49 (Torque Limit)
 SMS_STS_LOCK = 55             # Register 55 (EEPROM Lock: 0=Unlocked, 1=Locked)
 SMS_STS_PRESENT_POSITION = 56 # Register 56 (0x38 LE)
 INST_RESET = 0x06             # Hardware Factory Reset Instruction
@@ -27,13 +33,33 @@ def checksum(body: list) -> int:
     return (~sum(body)) & 0xFF
 
 
-def write_reg(ser: serial.Serial, servo_id: int, addr: int, values: list):
+def _read_status_packet(ser: serial.Serial, expected_id: int, timeout: float = 0.04) -> Optional[Tuple[int, bytes]]:
+    t0 = time.perf_counter()
+    buf = bytearray()
+    while time.perf_counter() - t0 < timeout:
+        if ser.in_waiting:
+            buf += ser.read(ser.in_waiting)
+            for i in range(len(buf) - 3):
+                if buf[i] == 0xFF and buf[i + 1] == 0xFF and buf[i + 2] == expected_id:
+                    pkt_len = buf[i + 3]
+                    total = 4 + pkt_len
+                    if pkt_len >= 2 and i + total <= len(buf):
+                        cand = buf[i + 2 : i + total]
+                        if checksum(list(cand[:-1])) == cand[-1]:
+                            return cand[2], bytes(cand[3:-1])
+        time.sleep(0.001)
+    return None
+
+
+def write_reg(ser: serial.Serial, servo_id: int, addr: int, values: list, eeprom_delay: float = 0.02):
     length = len(values) + 3
     body = [servo_id, length, 0x03, addr] + values
     chk = checksum(body)
     ser.reset_input_buffer()
     ser.write(bytes([0xFF, 0xFF] + body + [chk]))
-    time.sleep(0.005)
+    _read_status_packet(ser, servo_id, timeout=0.025)
+    if eeprom_delay > 0:
+        time.sleep(eeprom_delay)
 
 
 def read_reg(ser: serial.Serial, servo_id: int, addr: int, length: int, timeout: float = 0.04) -> Optional[bytes]:
@@ -154,42 +180,39 @@ def _clean_single_servo_eeprom(ser: serial.Serial, sid: int, hw_reset: bool = Fa
     ينظف ذاكرة EEPROM ويعيد ضبط المصنع النظيف لـ SO-101 / LeRobot على السيرفو sid.
     إذا كان hw_reset=True (لسيرفو واحد فقط)، يرسل أمر INST_RESET (0x06) ثم يعيد المعرف sid ويكتب إعدادات LeRobot النظيفة.
     """
-    write_reg(ser, sid, SMS_STS_TORQUE_ENABLE, [0])
-    time.sleep(0.015)
+    write_reg(ser, sid, SMS_STS_TORQUE_ENABLE, [0], eeprom_delay=0.01)
 
     if hw_reset:
         body = [sid, 0x02, INST_RESET]
         chk = checksum(body)
         ser.reset_input_buffer()
         ser.write(bytes([0xFF, 0xFF] + body + [chk]))
-        time.sleep(0.18)
+        time.sleep(0.35)
         # بعض الفيرمويرات تعيد الـ ID إلى 1 بعد INST_RESET؛ نعيده إلى sid إذا لزم الأمر
         if not ping_servo(ser, sid) and sid != 1 and ping_servo(ser, 1):
-            write_reg(ser, 1, SMS_STS_LOCK, [0])
-            time.sleep(0.015)
-            write_reg(ser, 1, SMS_STS_ID, [sid])
-            time.sleep(0.04)
+            write_reg(ser, 1, SMS_STS_LOCK, [0], eeprom_delay=0.02)
+            write_reg(ser, 1, SMS_STS_ID, [sid], eeprom_delay=0.04)
 
-    write_reg(ser, sid, SMS_STS_LOCK, [0])
-    time.sleep(0.015)
+    write_reg(ser, sid, SMS_STS_LOCK, [0], eeprom_delay=0.02)
 
-    # تصفير الإعدادات المخزنة من التجارب السابقة واستعادة قيم المصنع / LeRobot النظيفة
-    write_reg(ser, sid, SMS_STS_RETURN_DELAY, [0])
-    write_reg(ser, sid, SMS_STS_MIN_ANGLE_LIMIT, list(struct.pack("<HH", 0, 4095)))
-    write_reg(ser, sid, SMS_STS_MAX_TORQUE, list(struct.pack("<H", 1000)))
-    write_reg(ser, sid, SMS_STS_P_COEFF, [16, 32, 0])  # P=16, D=32, I=0
-    write_reg(ser, sid, SMS_STS_CW_DEAD, [1, 1])       # CW/CCW Dead=1
-    write_reg(ser, sid, SMS_STS_HOMING_OFFSET, [0, 0]) # Zero Homing Offset
-    write_reg(ser, sid, SMS_STS_OPERATING_MODE, [0])   # Position Mode (0)
-    time.sleep(0.025)
+    # تصفير الإعدادات المخزنة من التجارب السابقة واستعادة قيم المصنع / LeRobot النظيفة بأمان (مع انتظار EEPROM)
+    write_reg(ser, sid, SMS_STS_RETURN_DELAY, [0], eeprom_delay=0.02)
+    write_reg(ser, sid, SMS_STS_MIN_ANGLE_LIMIT, list(struct.pack("<HH", 0, 4095)), eeprom_delay=0.025)
+    write_reg(ser, sid, SMS_STS_MAX_TEMP, [80], eeprom_delay=0.02)
+    write_reg(ser, sid, SMS_STS_MAX_VOLTAGE, [140, 40], eeprom_delay=0.02)  # 4.0V .. 14.0V (آمن للـ 7.4V و 12V)
+    write_reg(ser, sid, SMS_STS_MAX_TORQUE, list(struct.pack("<H", 1000)), eeprom_delay=0.025)
+    write_reg(ser, sid, SMS_STS_P_COEFF, [16, 32, 0], eeprom_delay=0.025)  # P=16, D=32, I=0
+    write_reg(ser, sid, SMS_STS_CW_DEAD, [1, 1], eeprom_delay=0.02)        # CW/CCW Dead=1
+    write_reg(ser, sid, SMS_STS_HOMING_OFFSET, [0, 0], eeprom_delay=0.025) # Zero Homing Offset
+    write_reg(ser, sid, SMS_STS_OPERATING_MODE, [0], eeprom_delay=0.025)   # Position Mode (0)
 
-    write_reg(ser, sid, SMS_STS_LOCK, [1])
-    time.sleep(0.015)
+    write_reg(ser, sid, SMS_STS_LOCK, [1], eeprom_delay=0.02)
 
-    # تنظيف RAM (أقصى سرعة وتسارع وفك العزم)
-    write_reg(ser, sid, SMS_STS_ACC, [254])
-    write_reg(ser, sid, SMS_STS_GOAL_SPEED, [0, 0])
-    write_reg(ser, sid, SMS_STS_TORQUE_ENABLE, [0])
+    # تنظيف RAM (أقصى سرعة وتسارع وعزم كامل مع فصل التفعيل)
+    write_reg(ser, sid, SMS_STS_ACC, [254], eeprom_delay=0.005)
+    write_reg(ser, sid, SMS_STS_GOAL_SPEED, [0, 0], eeprom_delay=0.005)
+    write_reg(ser, sid, SMS_STS_TORQUE_LIMIT, list(struct.pack("<H", 1000)), eeprom_delay=0.005)
+    write_reg(ser, sid, SMS_STS_TORQUE_ENABLE, [0], eeprom_delay=0.005)
 
     # تحقق نهائي من القراءة
     limits = read_reg(ser, sid, SMS_STS_MIN_ANGLE_LIMIT, 4)

@@ -1975,17 +1975,22 @@ class RoboIStudioV7(ctk.CTk):
     def _lr_launch_calibrate_follower(self):
         from tkinter import messagebox
         self._sync_lerobot_profile_from_ui()
-        proceed = messagebox.askyesno(
-            "تحذير مهم قبل إعادة معايرة الـ Follower",
-            "تنبيه: تغيير معايرة ذراع الـ Follower (my_follower.json) بعد تسجيل داتاسيت أو تدريب موديلات "
-            "قد يفسد دقة الموديلات المدرّبة سابقاً!\n\n"
-            "سيتم أخذ نسخة احتياطية تلقائية من المعايرة الحالية قبل المتابعة.\n"
-            "هل تريد المتابعة وإعادة معايرة الـ Follower؟"
-        )
-        if not proceed:
-            self._lr_log("[Calibrate Follower] تم الإلغاء بواسطة المستخدم لحماية المعايرة الحالية.")
-            return
-        self._lr_backup_calibration(silent=True)
+        f_id = self.lerobot_profile["follower_id"]
+        cal_file = self._get_lerobot_calib_paths()["follower"]
+        if cal_file.exists():
+            proceed = messagebox.askyesno(
+                f"تحذير مهم قبل إعادة معايرة {f_id}",
+                f"تنبيه: ملف المعايرة ({cal_file.name}) موجود مسبقاً! تغييره بعد تسجيل داتاسيت أو تدريب موديلات "
+                f"خاصة بـ '{f_id}' قد يفسد دقة موديلاتها.\n\n"
+                "سيتم أخذ نسخة احتياطية تلقائية من المعايرة الحالية قبل المتابعة (ولن تتأثر ملفات الأذرع الأخرى).\n"
+                f"هل تريد المتابعة وإعادة معايرة '{f_id}'؟"
+            )
+            if not proceed:
+                self._lr_log("[Calibrate Follower] تم الإلغاء بواسطة المستخدم لحماية المعايرة الحالية.")
+                return
+            self._lr_backup_calibration(silent=True)
+        else:
+            self._lr_log(f"[Calibrate Follower] إنشاء ملف معايرة جديد: {cal_file.name} (ملفات الأذرع الأخرى محمية ولن تتأثر).")
         self._safe_handoff_ports_for_lerobot("LeRobot Calibrate Follower")
         # ضمان فك عزم جميع المواتير الـ 6 قبل فتح نافذة المعايرة حتى لو لم تكن الذراع متصلة من التبويب الأول
         try:
