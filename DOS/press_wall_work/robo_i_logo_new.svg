@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" width="1800" height="1160">
+  <defs>
+    <linearGradient id="navyBlue" gradientUnits="userSpaceOnUse" x1="250" y1="360" x2="460" y2="140">
+      <stop offset="0%" stop-color="#071A52"/>
+      <stop offset="100%" stop-color="#0C329C"/>
+    </linearGradient>
+    <linearGradient id="cobaltCyan" gradientUnits="userSpaceOnUse" x1="340" y1="120" x2="580" y2="210">
+      <stop offset="0%" stop-color="#0541F0"/>
+      <stop offset="65%" stop-color="#009BFF"/>
+      <stop offset="100%" stop-color="#00D9FF"/>
+    </linearGradient>
+    <linearGradient id="cyanGlow" gradientUnits="userSpaceOnUse" x1="250" y1="300" x2="660" y2="60">
+      <stop offset="0%" stop-color="#008CFF"/>
+      <stop offset="100%" stop-color="#19E6FF"/>
+    </linearGradient>
+    <linearGradient id="iGrad" gradientUnits="userSpaceOnUse" x1="680" y1="378" x2="720" y2="508">
+      <stop offset="0%" stop-color="#00D9FF"/>
+      <stop offset="50%" stop-color="#0554F2"/>
+      <stop offset="100%" stop-color="#072275"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sleek geometric kinetic sweep arcs echoing MISIS & Aeris motion language -->
+  <path d="M 275 295 C 230 175, 290 64, 415 44 C 515 28, 610 76, 650 160"
+        fill="none" stroke="url(#cyanGlow)" stroke-width="14" stroke-linecap="round" opacity="0.28"/>
+  <path d="M 250 265 C 218 148, 305 34, 445 24"
+        fill="none" stroke="url(#cobaltCyan)" stroke-width="10" stroke-linecap="round" opacity="0.88"/>
+
+  <!-- Base pedestal & rotary turret (deep MISIS navy) -->
+  <path d="M 295 340 L 425 340 C 434 340 440 346 440 355 L 440 364 L 280 364 L 280 355 C 280 346 286 340 295 340 Z"
+        fill="url(#navyBlue)"/>
+  <rect x="312" y="302" width="96" height="32" rx="10" fill="url(#navyBlue)"/>
+  <!-- Shoulder vertical link -->
+  <path d="M 332 310 L 318 172 C 316 152 331 136 352 136 L 366 136 C 387 136 401 153 397 174 L 378 310 Z"
+        fill="url(#navyBlue)"/>
+  <!-- Open cutout slot inside vertical shoulder link (echoes real Robo I arm) -->
+  <path d="M 347 268 L 341 196 C 340 187 347 181 356 181 C 365 181 371 188 370 197 L 362 268 Z"
+        fill="#FFFFFF"/>
+
+  <!-- Forearm link (vibrant MISIS cobalt-to-cyan blue gradient) -->
+  <path d="M 348 146 L 520 96 C 540 90 560 102 564 122 C 567 140 555 158 536 163 L 364 196 Z"
+        fill="url(#cobaltCyan)"/>
+  <!-- Open geometric link cutout inside forearm -->
+  <path d="M 412 145 L 498 120 C 506 118 513 123 514 131 C 515 138 510 145 502 147 L 417 166 Z"
+        fill="#FFFFFF"/>
+
+  <!-- Joint precision circles (shoulder + elbow) -->
+  <circle cx="358" cy="166" r="30" fill="#FFFFFF"/>
+  <circle cx="358" cy="166" r="22" fill="url(#navyBlue)"/>
+  <circle cx="358" cy="166" r="8" fill="#00D9FF"/>
+
+  <circle cx="536" cy="130" r="24" fill="#FFFFFF"/>
+  <circle cx="536" cy="130" r="17" fill="#0541F0"/>
+  <circle cx="536" cy="130" r="6" fill="#FFFFFF"/>
+
+  <!-- Forearm pitch link -->
+  <path d="M 538 148 L 598 212 L 575 230 L 518 162 Z" fill="url(#navyBlue)"/>
+  <!-- Wrist AI vision sensor module on top -->
+  <rect x="574" y="160" width="50" height="26" rx="11" transform="rotate(28 599 173)" fill="url(#navyBlue)"/>
+  <circle cx="607" cy="177" r="6.5" fill="#00E5FF"/>
+  <!-- Cyan vision beam subtle cone toward cube -->
+  <polygon points="614,184 662,242 604,258" fill="#00D9FF" opacity="0.22"/>
+
+  <!-- Crisp 2-finger precision gripper -->
+  <path d="M 578 216 L 560 272 C 558 280 566 287 574 281 L 596 234 Z" fill="#0541F0"/>
+  <path d="M 594 208 L 648 234 C 656 238 654 249 645 250 L 590 229 Z" fill="#0541F0"/>
+
+  <!-- Isometric cyber target cube below gripper -->
+  <g transform="translate(612, 280)">
+    <polygon points="0,-24 26,-11 0,2 -26,-11" fill="#33EAFF"/>
+    <polygon points="-26,-11 0,2 0,30 -26,17" fill="#0558FA"/>
+    <polygon points="0,2 26,-11 26,17 0,30" fill="#0A2885"/>
+  </g>
+
+  <!-- Crisp bold geometric sans wordmark reading unequivocally: "Robo I" -->
+  <g transform="translate(0, 6)">
+    <!-- R (y=386..508, cap height 122px) -->
+    <path d="M 186 508 L 186 386 L 244 386 C 274 386 292 401 292 425 C 292 444 281 456 263 461 L 296 508 L 264 508 L 234 464 L 214 464 L 214 508 Z
+             M 214 441 L 242 441 C 256 441 263 435 263 425 C 263 415 256 409 242 409 L 214 409 Z"
+          fill="#071A52"/>
+    <!-- o -->
+    <path d="M 350 511 C 318 511 297 491 297 462 C 297 433 318 414 350 414 C 382 414 403 433 403 462 C 403 491 382 511 350 511 Z
+             M 350 488 C 366 488 376 477 376 462 C 376 447 366 436 350 436 C 334 436 324 447 324 462 C 324 477 334 488 350 488 Z"
+          fill="#071A52"/>
+    <!-- b -->
+    <path d="M 418 508 L 418 380 L 445 380 L 445 426 C 453 418 464 414 477 414 C 504 414 523 434 523 462 C 523 491 504 511 476 511 C 462 511 451 506 444 497 L 444 508 Z
+             M 470 488 C 486 488 496 477 496 462 C 496 447 486 436 470 436 C 454 436 444 447 444 462 C 444 477 454 488 470 488 Z"
+          fill="#071A52"/>
+    <!-- o -->
+    <path d="M 584 511 C 552 511 531 491 531 462 C 531 433 552 414 584 414 C 616 414 637 433 637 462 C 637 491 616 511 584 511 Z
+             M 584 488 C 600 488 610 477 610 462 C 610 447 600 436 584 436 C 568 436 558 447 558 462 C 558 477 568 488 584 488 Z"
+          fill="#071A52"/>
+
+    <!-- Bold Capital "I" (same cap height 386..508 as "R", with sleek MISIS horizontal cap accents & cyan chamfer!) -->
+    <path d="M 668 386 L 728 386 L 728 408 L 712 408 L 712 486 L 728 486 L 728 508 L 668 508 L 668 486 L 684 486 L 684 408 L 668 408 Z"
+          fill="url(#iGrad)"/>
+  </g>
+</svg>
