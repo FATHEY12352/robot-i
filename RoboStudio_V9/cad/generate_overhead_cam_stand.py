@@ -33,6 +33,7 @@ from generate_wrist_cam_stand import (
     M3_HEAD_R,
     M3_NUT_AF,
     M3_NUT_H,
+    build_part2_pan_tilt_riser,
     build_part3_pcb_cradle,
     build_pcb_mockup,
     cyl_z,
@@ -358,51 +359,8 @@ def build_part4_overhead_boom() -> m3d.Manifold:
 
 
 def build_part5_pan_tilt_head() -> m3d.Manifold:
-    """Part 5: Hanging 360-deg Pan Foot + Dual-Ear Pitch Clevis (M3 x 12 mm Pan + M3 x 15 mm Pitch)."""
-    foot_r = 12.0
-    foot_h = 4.5
-    pivot_y = 4.0
-    pivot_z = 24.0
-    slot_w = 7.5
-    ear_t = 3.5
-    ear_r = 6.5
-
-    foot = cyl_z(foot_r, foot_h, 0.0, (0.0, 0.0), segs=48)
-    legs = []
-    for side in (-1.0, 1.0):
-        x_in = side * (slot_w / 2.0)
-        x_out = side * (slot_w / 2.0 + ear_t)
-        f_pad = box(ear_t, 12.0, foot_h, min(x_in, x_out), -4.0, 0.0)
-        e_cyl = (
-            m3d.Manifold.cylinder(ear_t, ear_r, ear_r, 36)
-            .rotate([0, 90, 0])
-            .translate((min(x_in, x_out), pivot_y, pivot_z))
-        )
-        legs.append(m3d.Manifold.batch_hull([f_pad, e_cyl]))
-
-    brace = m3d.Manifold.batch_hull([
-        box(slot_w + 2 * ear_t, 5.5, 3.8, -(slot_w / 2.0 + ear_t), 4.5, 6.2),
-        box(slot_w + 2 * ear_t, 5.5, 3.8, -(slot_w / 2.0 + ear_t), 3.0, 8.2),
-    ])
-    rear_arch = box(slot_w + 2 * ear_t, 4.0, 5.5, -(slot_w / 2.0 + ear_t), -foot_r + 1.5, 0.0)
-    body = foot + legs[0] + legs[1] + brace + rear_arch
-
-    body -= cyl_z(M3_CLEAR_R, foot_h + 2.0, -1.0, (0.0, 0.0))
-    body -= cyl_z(3.8, 18.0, 2.5, (0.0, 0.0))
-
-    half_total = slot_w / 2.0 + ear_t
-    pitch_hole = (
-        m3d.Manifold.cylinder(2 * half_total + 4.0, M3_CLEAR_R, M3_CLEAR_R, 32)
-        .rotate([0, 90, 0])
-        .translate((-half_total - 2.0, pivot_y, pivot_z))
-    )
-    nut_trap = (
-        hex_prism(M3_NUT_AF + 0.1, M3_NUT_H + 0.6)
-        .rotate([0, 90, 0])
-        .translate((half_total - 2.4, pivot_y, pivot_z))
-    )
-    body -= (pitch_hole + nut_trap)
-    return body
+    """UNIFIED Part 5: Identical to Gripper Wrist Cam Riser (02_SO101_Pan_Tilt_Riser) — open full-swing Pan & Tilt!"""
+    return build_part2_pan_tilt_riser()
 
 
 def assemble_world_preview(p1, p2, p3, p4, p5, p6) -> Tuple[dict, list, list, float]:
@@ -417,8 +375,8 @@ def assemble_world_preview(p1, p2, p3, p4, p5, p6) -> Tuple[dict, list, list, fl
     head_z = elbow_top_z - 18.0
     m_head = p5.rotate([180, 0, 0]).translate((0.0, head_y, head_z))
 
-    cradle_y = head_y - 4.0
-    cradle_z = head_z - 24.0
+    cradle_y = head_y
+    cradle_z = head_z - 27.0
     m_cradle = (
         p6.translate((0.0, 17.0, -5.8))
         .rotate([-165, 0, 0])

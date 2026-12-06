@@ -142,39 +142,31 @@ def build_part1_wrist_base() -> m3d.Manifold:
 
 def build_part2_pan_tilt_riser() -> m3d.Manifold:
     """
-    Part 2: 360° Swivel Turret Foot + 18° Swept Riser Neck + Dual-Ear Tilt Clevis.
-    Prints flat on circular turret base Z=0..4mm with ZERO supports!
+    UNIFIED Part 2 / Overhead Head: 360° Free-Pan Turret + Open-Swing Symmetric Dual-Ear Tilt Clevis.
+    ZERO center brace / ZERO tilt lock -> Camera tilts freely ALL the way forward AND backward (+-125°+) & 360° Pan!
+    Identical single piece used on BOTH the Gripper Wrist Cam (02_SO101_Pan_Tilt_Riser) AND Overhead Stand (05_Overhead_Pan_Tilt_Head).
+    Prints flat on circular turret base Z=0..4.5mm with ZERO supports!
     """
     foot_r = 9.0
-    foot_h = 4.2
-    pivot_y = 6.5      # leans 6.5 mm forward cleanly clearing the center Pan bolt
-    pivot_z = 26.0     # raises camera hinge 26 mm above turret foot (32 mm above wrist)
+    foot_h = 4.5
+    pivot_y = 0.0      # 100% symmetric front & back (zero directional lock!)
+    pivot_z = 27.0     # 22.5 mm open air below hinge bolt -> full free forward & backward tilt!
     slot_w = 7.5       # center gap accepting 7.0 mm knuckle cleanly
-    ear_t = 3.5        # left & right clevis cheek thickness -> total 14.5 mm
-    ear_r = 6.2
+    ear_t = 3.8        # sturdy 3.8 mm left & right clevis cheeks (outer X = 7.55 < foot_r 9.0)
+    ear_r = 6.4
 
-    # 1. Circular Pan foot
+    # 1. Circular 360-deg Pan turret foot (Ø18.0 x 4.5 mm)
     foot = cyl_z(foot_r, foot_h, 0.0, (0.0, 0.0), segs=48)
 
-    # 2. Sweep two angled riser struts straight into the left & right U-clevis cheeks
-    # Keeping an open center channel between X=-3.75..+3.75 allows easy screwdriver access to the Pan bolt!
+    # 2. Two symmetric vertical flared clevis ears — 100% OPEN between X=-3.75..+3.75 all the way down to Z=4.5!
+    # ZERO center cross-brace / ZERO rear stop block -> completely unobstructed backward & forward tilt!
     ears_and_legs = []
     for side in (-1.0, 1.0):
         x_in = side * (slot_w / 2.0)
         x_out = side * (slot_w / 2.0 + ear_t)
-        x_mid = (x_in + x_out) / 2.0
-
-        # Foot anchor column (behind Pan screw slightly so screw driver has wide center clearance)
-        anchor_y = 1.5
-        anchor = (
-            m3d.Manifold.cylinder(1.0, 5.2, 5.2, 24)
-            .rotate([0, 90, 0])
-            .translate((min(x_in, x_out), anchor_y, 5.2))
-        )
-        # Blend foot rim into ear cylinder
         foot_pad = (
-            m3d.Manifold.cube([ear_t, 11.0, foot_h])
-            .translate((min(x_in, x_out), -3.0, 0.0))
+            m3d.Manifold.cube([ear_t, 13.0, foot_h])
+            .translate((min(x_in, x_out), -6.5, 0.0))
         )
         ear_cyl = (
             m3d.Manifold.cylinder(ear_t, ear_r, ear_r, 36)
@@ -184,24 +176,13 @@ def build_part2_pan_tilt_riser() -> m3d.Manifold:
         leg = m3d.Manifold.batch_hull([foot_pad, ear_cyl])
         ears_and_legs.append(leg)
 
-    # Stiffening cross-bridge low behind Pan screw access (Z=6.5..11.0 keeps >14mm radial clearance from pivot Z=26!)
-    brace = m3d.Manifold.batch_hull([
-        m3d.Manifold.cube([slot_w + 2 * ear_t, 5.5, 4.5]).translate((-(slot_w / 2.0 + ear_t), 4.0, 6.5)),
-        m3d.Manifold.cube([slot_w + 2 * ear_t, 5.5, 4.5]).translate((-(slot_w / 2.0 + ear_t), 2.5, 9.0)),
-    ])
-    # Also bridge rear side of foot to keep turret ring rigid without blocking center M3 screw head
-    rear_arch = (
-        m3d.Manifold.cube([slot_w + 2 * ear_t, 3.8, 5.5])
-        .translate((-(slot_w / 2.0 + ear_t), -foot_r + 1.5, 0.0))
-    )
+    body = foot + ears_and_legs[0] + ears_and_legs[1]
 
-    body = foot + ears_and_legs[0] + ears_and_legs[1] + brace + rear_arch
-
-    # Keep central pan screw access completely clear (cylindrical bore Ø7.5 mm above foot Z=2.2..20)
+    # Central Pan M3 screw bore + wide Ø7.4 mm open screwdriver clearance straight down between ears (leaves 2.4 mm solid flange!)
     body -= cyl_z(M3_CLEAR_R, foot_h + 2.0, -1.0, (0.0, 0.0))
-    body -= cyl_z(3.8, 18.0, 2.2, (0.0, 0.0))
+    body -= cyl_z(3.7, 20.0, 2.4, (0.0, 0.0))
 
-    # Horizontal M3 pitch bolt hole along X + captive M3 hex nut pocket on right outer ear
+    # Horizontal M3 pitch bolt hole along X + captive M3 hex nut pocket on right outer ear (tighten to lock ANY angle!)
     half_total = slot_w / 2.0 + ear_t
     pitch_hole = (
         m3d.Manifold.cylinder(2 * half_total + 4.0, M3_CLEAR_R, M3_CLEAR_R, 32)

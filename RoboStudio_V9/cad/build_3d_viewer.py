@@ -57,8 +57,8 @@ def main() -> None:
     boom_y = oh.MAST_Y + 95.0
     head_y = boom_y + 227.0
     head_z = elbow_top_z - 18.0
-    cradle_y = head_y - 4.0
-    cradle_z = head_z - 24.0
+    cradle_y = head_y
+    cradle_z = head_z - 27.0
     pcb_oh = wc.build_pcb_mockup()
     pcb_oh.apply_translation([0.0, 0.0, 6.3])
     pcb_oh.apply_translation([0.0, 17.0, -5.8])
@@ -152,7 +152,7 @@ def main() -> None:
     M_riser = M_base @ trimesh.transformations.translation_matrix([-2.5, 14.5, 6.0])
     M_cradle = (
         M_riser
-        @ trimesh.transformations.translation_matrix([0.0, 6.5, 26.0])
+        @ trimesh.transformations.translation_matrix([0.0, 0.0, 27.0])
         @ trimesh.transformations.rotation_matrix(np.deg2rad(-52.0), [1, 0, 0])
         @ trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1])
         @ trimesh.transformations.rotation_matrix(np.pi / 2.0, [1, 0, 0])
@@ -311,7 +311,7 @@ def main() -> None:
   <div id="standControls" class="ctrl" style="display:none;">
     <div class="slider-row">
       <label><span>🎥 ميل الكاميرا العلوية (Tilt)</span><span class="badge" id="ohTiltReadout">0°</span></label>
-      <input id="ohTiltSlider" type="range" min="-45" max="45" step="1" value="0" oninput="onStandKinematicInput()"/>
+      <input id="ohTiltSlider" type="range" min="-120" max="120" step="1" value="0" oninput="onStandKinematicInput()"/>
     </div>
     <div class="slider-row">
       <label><span>🔄 دوران رأس الكاميرا (Pan)</span><span class="badge" id="ohPanReadout">0°</span></label>

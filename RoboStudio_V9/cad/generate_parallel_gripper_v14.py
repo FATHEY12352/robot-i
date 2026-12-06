@@ -837,7 +837,7 @@ def main() -> None:
     M_riser = M_base @ trimesh.transformations.translation_matrix([-2.5, 14.5, 6.0])
     M_cradle = (
         M_riser
-        @ trimesh.transformations.translation_matrix([0.0, 6.5, 26.0])
+        @ trimesh.transformations.translation_matrix([0.0, 0.0, 27.0])
         @ trimesh.transformations.rotation_matrix(np.deg2rad(-52.0), [1, 0, 0])
         @ trimesh.transformations.rotation_matrix(np.pi, [0, 0, 1])
         @ trimesh.transformations.rotation_matrix(np.pi / 2.0, [1, 0, 0])
