@@ -32,3 +32,7 @@ Thumbs.db
 *.map
 *.a
 
+# Local Docs / Press Wall & Reference Clone
+DOS/
+RoboStudio_V9/cad/so101_parallel_gripper/
+

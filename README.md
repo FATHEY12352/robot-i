@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="DOS/images_authentic/01_real_arm_hero_v3.png" alt="Robot-i SO-101 Embodied AI Robotic Arm & Control Suite" width="860"/>
-
 # 🦾 Robot-i | SO-101 Embodied AI Robotic Arm & RoboStudio V9
 
 **Full-Stack 6-DOF / 5-DOF Imitation Learning Manipulator, Remote Raspberry Pi GPU Cluster, Kinesthetic Posing & Custom Magnetic Telemetry Suite**
@@ -13,7 +11,7 @@
 [![MCU](https://img.shields.io/badge/Leader-ESP32--C3%20%2B%20AS5600-E7352C?style=for-the-badge&logo=espressif&logoColor=white)](RoboStudio_V9/firmware/esp32_as5600_leader/main.cpp)
 [![CAD](https://img.shields.io/badge/CAD-Printable%20Cam%20Mount%20STL-0EA5E9?style=for-the-badge&logo=autodesk&logoColor=white)](RoboStudio_V9/cad/generate_wrist_cam_stand.py)
 
-[Overview](#-overview) • [Visual Gallery](#-visual-showcase) • [Architecture](#-system-architecture) • [RoboStudio V9](#-robostudio-v9-capabilities) • [Posing Recording](#-kinesthetic-posing-recording) • [Wrist Cam CAD](#-3d-printable-wrist-camera-mount) • [Quick Start](#-quick-start) • [Repo Map](#-repository-structure)
+[Overview](#-overview) • [Architecture](#-system-architecture) • [RoboStudio V9](#-robostudio-v9-capabilities) • [Posing Recording](#-kinesthetic-posing-recording) • [Wrist Cam CAD](#-3d-printable-wrist-camera-mount) • [Quick Start](#-quick-start) • [Repo Map](#-repository-structure)
 
 </div>
 
@@ -28,43 +26,6 @@ Instead of writing brittle hardcoded scripts for every pose, the system unifies 
 2. **Embodied AI (ACT Policy / LeRobot 0.7.0)** — Dataset verification, local/CUDA training, and smooth autonomous closed-loop execution (`lerobot-rollout` with chunk blending & Temporal Ensemble support).
 3. **Remote Raspberry Pi Cluster + PC RTX GPU Inference** — Manage multiple Raspberry Pi 4 nodes (`P1-ropoi`, `P2-roboi`) over SSH/SFTP, lock CPU governor to `performance @ 1800 MHz`, tune USB cameras live, and stream camera frames to a PC NVIDIA RTX GPU policy server (`ports 7447 / 7448`).
 4. **Kinesthetic Posing Recording (`تقليد الحركات`)** — Standalone EEPROM-calibrated motion mimicry engine that lets you hand-guide a 5-DOF or 6-DOF arm from any pose, record trajectories, and replay loops with smooth soft-start bridging.
-
----
-
-## 📸 Visual Showcase
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="DOS/images_authentic/v9_ui_main.png" alt="RoboStudio V9 Main Cockpit" width="100%"/>
-      <br/><b>RoboStudio V9 — Teleoperation, Telemetry & Calibration</b>
-    </td>
-    <td align="center" width="50%">
-      <img src="DOS/images_authentic/v9_ui_pi_cluster.png" alt="Raspberry Pi Cluster Control Tab" width="100%"/>
-      <br/><b>Dual Raspberry Pi Cluster & PC RTX GPU Policy Offload</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="DOS/images_authentic/Robo_I_Arm_3D_Clean.png" alt="SO-101 Clean 3D Hardware View" width="100%"/>
-      <br/><b>SO-101 Manipulator 3D Assembly</b>
-    </td>
-    <td align="center" width="50%">
-      <img src="DOS/images_authentic/Robo_I_Arm_3D_Exploded_Clean.png" alt="Exploded Mechanical View" width="100%"/>
-      <br/><b>Exploded Mechanical & Wiring Architecture</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="DOS/images_authentic/03_leader_encoder_macro.png" alt="AS5600 Magnetic Encoder Joint" width="100%"/>
-      <br/><b>12-Bit Contactless AS5600 Magnetic Leader Joint</b>
-    </td>
-    <td align="center" width="50%">
-      <img src="DOS/images_authentic/04_power_pcb_architecture.png" alt="Power & Serial Bus Architecture" width="100%"/>
-      <br/><b>12V / 5V Power Distribution & Half-Duplex Bus</b>
-    </td>
-  </tr>
-</table>
 
 ---
 
@@ -198,7 +159,6 @@ robot-i/
 │   ├── config/                            # Cluster nodes, LeRobot profile, posing calib & recordings
 │   ├── firmware/esp32_as5600_leader/      # ESP32-C3 AS5600 fast streamer sketch
 │   └── lerobot_teleoperator_esp32_leader/ # LeRobot CLI plugin (--teleop.type=esp32_as5600_leader)
-├── DOS/                                   # Presentations (AR/EN/RU), VIK dossier, Press Wall & 3D renders
 ├── Robo_I_Studio_V8/                      # Previous V8 release archive
 ├── Robo_I_Studio_V7 .. V7.3/              # V7 generation archives
 ├── v4/, v5/, V1..V3, so101_mvp/           # Historical prototypes & evolution milestones

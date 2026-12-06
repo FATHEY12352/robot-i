@@ -184,10 +184,10 @@ def build_part2_pan_tilt_riser() -> m3d.Manifold:
         leg = m3d.Manifold.batch_hull([foot_pad, ear_cyl])
         ears_and_legs.append(leg)
 
-    # Stiffening cross-bridge behind Pan screw head (above screw clearance) connecting both legs
+    # Stiffening cross-bridge low behind Pan screw access (Z=6.5..11.0 keeps >14mm radial clearance from pivot Z=26!)
     brace = m3d.Manifold.batch_hull([
-        m3d.Manifold.cube([slot_w + 2 * ear_t, 5.5, 4.5]).translate((-(slot_w / 2.0 + ear_t), 4.0, 12.0)),
-        m3d.Manifold.cube([slot_w + 2 * ear_t, 5.5, 4.5]).translate((-(slot_w / 2.0 + ear_t), 2.5, 16.0)),
+        m3d.Manifold.cube([slot_w + 2 * ear_t, 5.5, 4.5]).translate((-(slot_w / 2.0 + ear_t), 4.0, 6.5)),
+        m3d.Manifold.cube([slot_w + 2 * ear_t, 5.5, 4.5]).translate((-(slot_w / 2.0 + ear_t), 2.5, 9.0)),
     ])
     # Also bridge rear side of foot to keep turret ring rigid without blocking center M3 screw head
     rear_arch = (
@@ -283,7 +283,7 @@ def build_part3_pcb_cradle() -> m3d.Manifold:
         [0, 1, 0, 0.0],
     ], dtype=float)
     knuckle = k_prof.extrude(knuckle_w).transform(T_prof)
-    neck_anchor = m3d.Manifold.cube([knuckle_w + 4.0, 4.0, plate_t + 2.5]).translate((-(knuckle_w + 4.0) / 2.0, -10.5, 0.0))
+    neck_anchor = m3d.Manifold.cube([knuckle_w, 4.0, plate_t + 2.5]).translate((-knuckle_w / 2.0, -10.5, 0.0))
     knuckle = knuckle + neck_anchor
 
     body = plate + rail_l + boss1 + boss2 + boss3 + knuckle
