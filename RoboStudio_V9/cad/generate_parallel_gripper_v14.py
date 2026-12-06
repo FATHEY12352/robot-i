@@ -253,10 +253,10 @@ def build_part1_housing_v14() -> m3d.Manifold:
     """
     outer = rounded_box_xz(CHASSIS_W, BP_REAR_Y - CHASSIS_SPLIT_Y, CHASSIS_H, 6.0, -CHASSIS_W / 2.0, CHASSIS_SPLIT_Y, -CHASSIS_H / 2.0)
 
-    # 1. Rear flush STS3215 cradle strictly behind Y=+0.45
-    bezel_cut = rounded_box_xz(45.6, 1.5, 20.6, 2.5, -10.3, 0.45, -10.3)
-    housing_cut = box(46.2, BP_REAR_Y + 0.5, 25.4, -10.6, 1.45, -12.7)
-    outer -= (bezel_cut + housing_cut)
+    # 1. Rear flush STS3215 cradle: ONE SINGLE 100% FLAT FLOOR at Y=0.00 (ZERO bezel step lip cutting the M2 holes!)
+    # Gives an exact uniform 1.80 mm flange (Y=-1.80..0.00) across ALL 4x Front M2 holes for 7.0 mm servo screws!
+    housing_cut = box(46.2, BP_REAR_Y + 0.5, 25.4, -10.6, 0.0, -12.7)
+    outer -= housing_cut
 
     # 2. Central Ø20.8 mm boss bore + 4x Front M2 bores through the SINGLE FLAT 1.80 mm flange (NO counterbore step!)
     outer -= cyl_y(10.4, 5.8, -4.5, (0.0, 0.0), segs=48)
@@ -886,12 +886,12 @@ def main() -> None:
         el_deg=18.0,
     )
 
-    # Render 2: Front-Side Closeup of 01_Main_Housing showing 100% FLAT 1.80 mm M2 Mounting Bay ("سوا واحد")!
+    # Render 2: Rear-Side Closeup of 01_Main_Housing showing 100% FLAT single-level servo cradle (NO stepped lip!)
     render_solid_cad(
         [(to_trimesh(m_house), (48, 86, 138))],
-        SCRATCH_DIR / "v14_flat_m2_bay_proof.png",
-        title="01_Main_Housing_V14: 100% Flat Single-Level 1.80mm Flange for ALL 4x 7mm M2 Servo Screws!",
-        az_deg=-62.0,
+        SCRATCH_DIR / "v14_rear_cradle_no_lip_proof.png",
+        title="01_Main_Housing_V14 REAR CRADLE: 100% Flat Single-Level Floor (Zero Stepped Lip on M2 Holes!)",
+        az_deg=128.0,
         el_deg=16.0,
     )
 
