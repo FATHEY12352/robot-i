@@ -17,7 +17,7 @@ import numpy as np
 import trimesh
 
 import generate_overhead_cam_stand as oh
-import generate_parallel_gripper_v11 as pg
+import generate_parallel_gripper_v12 as pg
 import generate_wrist_cam_stand as wc
 
 ASSETS_DIR = Path(r"D:\projekt\ARM\V2\assets")
@@ -76,17 +76,17 @@ def main() -> None:
         m_so = trimesh.load(so101_stl); m_so.apply_scale(1000.0); m_so.apply_transform(so_mat)
         stand_specs.append(("SO-101 Arm Base (Reference)", m_so, "#b85c8e", [0, 25, 35], "قاعدة ذراع الـ SO-101 مربوطة مباشر بالـ 4 مسامير M3x30"))
 
-    # 2. Build & assemble Structural Heavy-Duty Parallel Gripper V11 + Wrist Cam Stand + WRP Arm
+    # 2. Build & assemble IRONCLAD Parallel Gripper V12 + Wrist Cam Stand + WRP Arm
     s_demo = 18.0
-    m_back = pg.to_trimesh(pg.build_part1_backplate_v11())
-    m_left = pg.to_trimesh(pg.build_part2_left_finger_v11(s_demo))
-    m_right = pg.to_trimesh(pg.build_part3_right_finger_v11(s_demo))
-    m_pinion = pg.to_trimesh(pg.build_part4_heavy_pinion_v11().rotate([0.0, -math.degrees(s_demo / pg.R_PITCH), 0.0]))
-    m_cam_v11 = pg.to_trimesh(pg.build_part5_cameraplate_v11())
-    m_con_v11 = pg.to_trimesh(pg.build_part6_connectorplate_v11())
-    m_tpu_l = pg.to_trimesh(pg.build_tpu_sleeve_v11(True).translate((-s_demo, 0.0, 0.0)))
-    m_tpu_r = pg.to_trimesh(pg.build_tpu_sleeve_v11(False).translate((s_demo, 0.0, 0.0)))
-    m_bridge = pg.to_trimesh(pg.build_part9_front_bridge_v11())
+    m_back = pg.to_trimesh(pg.build_part1_backplate_v12())
+    m_left = pg.to_trimesh(pg.build_part2_left_finger_v12(s_demo))
+    m_right = pg.to_trimesh(pg.build_part3_right_finger_v12(s_demo))
+    m_pinion = pg.to_trimesh(pg.build_part4_heavy_pinion_v12().rotate([0.0, -math.degrees(s_demo / pg.R_PITCH), 0.0]))
+    m_cam_v12 = pg.to_trimesh(pg.build_part5_cameraplate_v12())
+    m_con_v12 = pg.to_trimesh(pg.build_part6_connectorplate_v12())
+    m_tpu_l = pg.to_trimesh(pg.build_tpu_sleeve_v12(True).translate((-s_demo, 0.0, 0.0)))
+    m_tpu_r = pg.to_trimesh(pg.build_tpu_sleeve_v12(False).translate((s_demo, 0.0, 0.0)))
+    m_bridge = pg.to_trimesh(pg.build_part9_front_bridge_v12())
     m_cable = pg.to_trimesh(
         pg.box(7.5, 11.5, 6.5, 13.0, 36.9, -6.5) + pg.box(8.0, 5.5, 15.0, 12.8, 41.5, -19.0)
     )
@@ -119,17 +119,17 @@ def main() -> None:
 
     gripper_specs = [
         ("Wrist Roll/Pitch (Servo #5)", m_wrp, "#9ea6b3", [0, 118, 0], "معصم الذراع ببنز الإيقاف (<360°) الذي يضبط حركة Servo #5 مع المصد 06"),
-        ("06_Connectorplate_V11_StopCollar.stl", m_con_v11, "#cd5252", [0, 82, 0], "وصلة Servo #5 سميكة 12.3 مم + مصد ميكانيكي (<320°) + مجرى سفلي مفتوح 12×6.5 مم لخروج كابل الموتور بدون أي عصر"),
-        ("05_Cameraplate_V11_HeavyDuty.stl", m_cam_v11, "#8c66c6", [0, 48, 0], "لوحة Servo #6 سميكة 6 مم + 4/4 مسامير M2 كاملة التأسيس + شباك 19.5×14.8 مم + قناة خروج الكابل السفلية المفتوحة"),
+        ("06_Connectorplate_V12_StopCollar.stl", m_con_v12, "#cd5252", [0, 82, 0], "وصلة Servo #5 سميكة 12.3 مم + مصد ميكانيكي (<320°) + جيب خلفي واسع 19.6×20 مم + مخرج كابل سفلي 13.5 مم"),
+        ("05_Cameraplate_V12_HeavyDuty.stl", m_cam_v12, "#8c66c6", [0, 48, 0], "لوحة Servo #6 سميكة 6 مم + 4/4 مسامير M2 كاملة + شباك واسع 19.6×20 مم (يستوعب 18×13.5 في أي اتجاه) + قناة سلك سفلية"),
         ("Servo #6 Cable + JST Exit Path", m_cable, "#e53e3e", [0, 48, -22], "مسار خروج سلك الموتور والفيشة للأسفل بحرية تامة بين 05 و06 بدون أي ضغط"),
         ("STS3215 Servo #6 (Existing)", m_sts, "#3d424a", [0, 22, 0], "موتور الجريبر الـ STS3215 يركب بكل الـ 4 مسامير M2 من قدام ومن ورا بنسبة ارتكاز 100%"),
-        ("01_Compact_Backplate_V11.stl", m_back, "#3e76b9", [0, -6, 0], "جسم الجريبر المدمج 106×62 مم بأربع قواعد مسامير M2 كاملة 360° (ولا مسمار على الهوا!) + 6 صواميل M3"),
-        ("04_Heavy_Pinion_Gear_V11.stl", m_pinion, "#e1d241", [0, -28, 0], "ترس مقوّى 16 سنة (حلقة مصمتة 2.8 مم بره مسامير الهورن) + عمود أمامي Ø10.5 مم ارتكاز مزدوج (حشو 100% إلزامي!)"),
-        ("02_Left_Rack_Finger_V11.stl", m_left, "#eb8232", [-22, -48, 0], "الصابع الشمال بشفّة أمامية معشقة (T-Tongue) وعنق سميك يتحمل حتى 10.7 كجم (حشو 100%)"),
-        ("03_Right_Rack_Finger_V11.stl", m_right, "#eba532", [22, -48, 0], "الصابع اليمين بشفّة أمامية معشقة (T-Tongue) ومدى فتح حتى 78.4 مم جوه كادر كاميرا المعصم"),
-        ("09_Front_Retaining_Bridge_V11.stl", m_bridge, "#48b9c3", [0, -76, 0], "الجسر الأمامي بـ 6 مسامير M3x12-15 ومجرى قفل متدرج للشفتين يمنع انفلات السنون أو اعوجاجها (ارتكاز Double-Shear)"),
-        ("07_TPU_GripSleeve_Left_V11.stl (Opt)", m_tpu_l, "#34c2b4", [-25, -108, 0], "جراب TPU 95A مضلّع يمنع الانزلاق"),
-        ("08_TPU_GripSleeve_Right_V11.stl (Opt)", m_tpu_r, "#34c2b4", [25, -108, 0], "جراب TPU 95A يمين"),
+        ("01_Compact_Backplate_V12.stl", m_back, "#3e76b9", [0, -6, 0], "جسم الجريبر المقوّى 112×66 مم بمجرى خلفي عميق محكوم من فوق ومن تحت (خلوص 0.20 مم — صفر لقلقة!) + 4/4 مسامير M2"),
+        ("04_Heavy_Pinion_Gear_V12.stl", m_pinion, "#e1d241", [0, -28, 0], "ترس مقوّى 16 سنة + عمود أمامي Ø10.4 مم ارتكاز مزدوج (حشو 100% إلزامي!)"),
+        ("02_Left_Rack_Finger_V12.stl", m_left, "#eb8232", [-22, -48, 0], "الفك الشمال IRONCLAD: رقبة 14×10.6 مم + عصب مائل كامل + مجرى قفل أمامي وخلفي + ثقب اختياري لمسمار حديد M3x25 جوه العنق!"),
+        ("03_Right_Rack_Finger_V12.stl", m_right, "#eba532", [22, -48, 0], "الفك اليمين IRONCLAD: نفس التدعيم + مجرى محكوم بـ 0.20 مم بدون لقلقة (مدى فتح 2.4..74.4 مم)"),
+        ("09_Front_Retaining_Bridge_V12.stl", m_bridge, "#48b9c3", [0, -76, 0], "جسر أمامي 8 مم مسطح بالكامل بـ 6 مسامير M3 ومجرى أمامي محكوم (خلوص 0.20 مم فوق/تحت و 0.22 مم أمام/خلف)"),
+        ("07_TPU_GripSleeve_Left_V12.stl (Opt)", m_tpu_l, "#34c2b4", [-25, -108, 0], "جراب TPU 95A مضلّع يمنع الانزلاق"),
+        ("08_TPU_GripSleeve_Right_V12.stl (Opt)", m_tpu_r, "#34c2b4", [25, -108, 0], "جراب TPU 95A يمين"),
         ("01_SO101_Wrist_Base_Plate.stl", w1, "#4ec5e6", [0, 48, 35], "قاعدة حامل كاميرا المعصم (2x M3x10-12)"),
         ("02_SO101_Pan_Tilt_Riser.stl", w2, "#62d68a", [0, 48, 68], "رقبة توجيه كاميرا المعصم"),
         ("03_CamPCB_Tilt_Cradle.stl", w3, "#e8cf4f", [0, 48, 98], "حامل البوردة المائلة"),
