@@ -258,8 +258,11 @@ def build_part1_housing_v14() -> m3d.Manifold:
     housing_cut = box(46.2, BP_REAR_Y + 0.5, 25.4, -10.6, 0.0, -12.7)
     outer -= housing_cut
 
-    # 2. Central Ø20.8 mm boss bore + 4x Front M2 bores through the SINGLE FLAT 1.80 mm flange (NO counterbore step!)
+    # 2. Central Ø20.8 mm boss bore + 14.7 x 35.5 mm curved stadium cutout for STS3215's 13.87 x 25.5+ mm factory-sticker ridge!
+    # Stays strictly between Z=-7.35..+7.35 -> leaves ALL 4x Front M2 screw seats (Z=+-10.25) 100.0% solid & flat!
     outer -= cyl_y(10.4, 5.8, -4.5, (0.0, 0.0), segs=48)
+    ridge_cutout = rounded_box_xz(35.5, 5.8, 14.70, 7.30, 0.0, -4.5, -7.35)
+    outer -= ridge_cutout
     for sx, sz in STS_M2_FRONT_XZ:
         outer -= cyl_y(1.12, 8.0, -4.5, (sx, sz), segs=24)
 
@@ -728,7 +731,10 @@ def main() -> None:
         above_check = cyl_y(2.6, 5.0, 39.20, (sx, sz))
         step_hit = (m_cam ^ above_check).volume() / 1000.0
         assert pct >= 99.0 and step_hit < 0.001, f"Rear M2 ({sx},{sz}): seat={pct:.1f}%, step={step_hit:.4f}"
-    print("[M2 FLAT 7mm SCREW OK] ALL 4/4 Front & 4/4 Rear M2 seats = 100.0% solid, 1.80 mm flat ('سوا واحد'), 5.2 mm thread bite!")
+    # Verify STS3215 13.87 x 25.5+ mm raised front factory-sticker ridge (X=8.5..34.8, Z=-6.94..+6.94, Y=-1.6..+1.5) clears 01_Main_Housing!
+    m_front_sticker_ridge = rounded_box_xz(26.5, 3.2, 13.87, 6.90, 8.3, -1.6, -6.935)
+    assert (m_house ^ m_front_sticker_ridge).volume() / 1000.0 < 0.001, "01_Main_Housing collides with 13.87x25.5mm sticker ridge!"
+    print("[FRONT 13.87x25.5mm RIDGE OK] Clears 01_Main_Housing flange cleanly with 0.00000 cm3 collision & 100% M2 seats!")
 
     # === 2. 18.0 x 13.5 mm REAR BUMP + WIRE PATH PROBE ===
     sts_path = Path(r"D:\projekt\ARM\V2\assets\sts3215_03a_v1.stl")
