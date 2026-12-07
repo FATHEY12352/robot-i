@@ -310,9 +310,10 @@ def build_part9_front_cover_v14() -> m3d.Manifold:
     tongue_groove_dn = box(CHASSIS_W + 2.0, (CHASSIS_SPLIT_Y + 0.3) - FRONT_GROOVE_Y_FRONT, FRONT_GROOVE_Z1 - FRONT_GROOVE_Z0, -CHASSIS_W / 2.0 - 1.0, FRONT_GROOVE_Y_FRONT, -FRONT_GROOVE_Z1)
     body -= (tongue_groove_up + tongue_groove_dn)
 
-    pinion_face_relief = cyl_y(R_ADD + 1.0, 0.95, CHASSIS_SPLIT_Y - 0.45, (0.0, 0.0), segs=48)
-    bearing_bore = cyl_y(5.55, 5.5, CHASSIS_SPLIT_Y - 5.0, (0.0, 0.0), segs=40)
-    driver_hole = cyl_y(3.10, thk + 4.0, COVER_FRONT_Y - 2.0, (0.0, 0.0), segs=32)
+    # Central double-shear bearing socket (Ø10.0 mm for Ø9.3 mm shaft) + deep 1.80 mm pinion face clearance pocket!
+    pinion_face_relief = cyl_y(R_ADD + 1.2, 2.30, CHASSIS_SPLIT_Y - 1.80, (0.0, 0.0), segs=48)
+    bearing_bore = cyl_y(5.00, 6.2, CHASSIS_SPLIT_Y - 5.7, (0.0, 0.0), segs=40)
+    driver_hole = cyl_y(3.20, thk + 4.0, COVER_FRONT_Y - 2.0, (0.0, 0.0), segs=32)
     body -= (pinion_face_relief + bearing_bore + driver_hole)
 
     for bx, bz in BRIDGE_BOLTS_XZ:
@@ -324,24 +325,27 @@ def build_part9_front_cover_v14() -> m3d.Manifold:
 
 def build_part4_heavy_pinion_v14() -> m3d.Manifold:
     """
-    04_Heavy_Pinion_Gear_V14.stl (prints flat on Y=-2.68 horn collar, teeth & Ø10.4 journal UP, ZERO supports!).
+    04_Heavy_Pinion_Gear_V14.stl (prints flat on Y=-2.68 horn collar, teeth & Ø9.3 journal UP, ZERO supports!).
+    - Wide Ø4.70 mm counterbores (r=2.35) on all 4x R=7.0 mm horn holes sink EVERY M2 screw head 5+ mm DEEP inside gear!
+    - Ø6.00 mm center screw counterbore (sinking M3 center screw head deep inside gear) + unbroken Ø9.30 mm front journal shaft.
     """
     hub_rear = cyl_y(11.4, 2.5, -5.18, (0.0, 0.0), segs=48)
     gear_cs = make_involute_pinion_2d()
     gear_body = gear_cs.extrude(7.2).rotate([90, 0, 0]).translate((0.0, -5.18, 0.0))
-    journal_fwd = cyl_y(5.20, 5.0, -17.00, (0.0, 0.0), segs=40)
+    journal_fwd = cyl_y(4.65, 5.0, -17.00, (0.0, 0.0), segs=40)
 
     pinion = hub_rear + gear_body + journal_fwd
 
     horn_pocket = cyl_y(10.25, 1.5, -3.80, (0.0, 0.0), segs=48)
-    center_bore = cyl_y(2.70, 17.5, -17.5, (0.0, 0.0), segs=32)
-    pinion -= (horn_pocket + center_bore)
+    center_thru = cyl_y(1.75, 17.5, -17.5, (0.0, 0.0), segs=32)
+    center_head_cb = cyl_y(3.00, 12.6, -18.0, (0.0, 0.0), segs=32)  # floor at Y=-5.40 -> leaves 1.60 mm flange above horn!
+    pinion -= (horn_pocket + center_thru + center_head_cb)
 
     for ang_deg in (0.0, 90.0, 180.0, 270.0):
         hx = 7.0 * math.cos(math.radians(ang_deg))
         hz = 7.0 * math.sin(math.radians(ang_deg))
-        pinion -= cyl_y(1.12, 17.5, -17.5, (hx, hz), segs=20)
-        pinion -= cyl_y(2.00, 9.0, -13.5, (hx, hz), segs=24)
+        pinion -= cyl_y(1.15, 17.5, -17.5, (hx, hz), segs=20)
+        pinion -= cyl_y(2.35, 12.6, -18.0, (hx, hz), segs=24)     # floor at Y=-5.40 -> deep Ø4.70 mm M2 head pocket!
 
     return pinion
 
@@ -526,7 +530,11 @@ def build_part5_cameraplate_v14() -> m3d.Manifold:
     # OVERSIZED 19.6 x 20.0 mm Rear Bump & Wire Window + OPEN 13.5 mm BOTTOM CABLE EXIT!
     bump_and_wire_window = box(19.6, thk + 4.0, 20.0, 10.75, CAM_FRONT_Y - 2.0, -10.0)
     cable_exit_bottom = box(13.5, thk + 4.0, 11.0, 10.75, CAM_FRONT_Y - 2.0, -17.0)
-    body -= (bump_and_wire_window + cable_exit_bottom)
+    # REAR IDLER PIN / BEARING BOSS OPENING AT (0.0, 0.0) (opposite side of main servo shaft!):
+    # Ø9.0 mm full through-hole + Ø15.0 x 1.8 mm front bearing boss pocket (100% clear of all 4x M2 screws!)
+    rear_idler_pin_thru = cyl_y(4.50, thk + 4.0, CAM_FRONT_Y - 2.0, (0.0, 0.0), segs=36)
+    rear_idler_boss_recess = cyl_y(7.50, 2.30, CAM_FRONT_Y - 0.5, (0.0, 0.0), segs=40)
+    body -= (bump_and_wire_window + cable_exit_bottom + rear_idler_pin_thru + rear_idler_boss_recess)
 
     # 4x Rear M2 Servo #6 holes: FLAT 1.80 mm solid flange (Y=37.27..39.07) + wide Ø5.6 mm flat seat for 7mm M2 screws!
     for sx, sz in STS_M2_REAR_XZ:
@@ -573,7 +581,7 @@ def build_part6_connectorplate_v14() -> m3d.Manifold:
     cable_exit_rear_bevel = box(13.5, 11.0, 5.0, 10.75, CON_FRONT_Y - 0.5, -17.0)
     body -= (horn_pocket + rear_servo6_relief + cable_exit_groove + cable_exit_rear_bevel)
 
-    body -= cyl_y(4.1, 20.0, CON_FRONT_Y - 1.0, (0.0, 0.0), segs=32)
+    body -= cyl_y(4.50, 20.0, CON_FRONT_Y - 1.0, (0.0, 0.0), segs=32)
     for ang_deg in (0.0, 90.0, 180.0, 270.0):
         hx = 7.0 * math.cos(math.radians(ang_deg))
         hz = 7.0 * math.sin(math.radians(ang_deg))
@@ -736,11 +744,26 @@ def main() -> None:
         box(8.5, 10.0, 7.0, 13.0, 36.9, -7.0)
         + box(9.0, 5.5, 15.0, 12.8, 41.5, -19.0)
     )
-    for blbl, bmesh in (("18.0x13.5mm Horiz", m_bump_horiz), ("13.5x18.0mm Vert", m_bump_vert), ("JST Cable Bundle", m_cable_probe)):
+    for blbl, bmesh in (
+        ("18.0x13.5mm Horiz", m_bump_horiz),
+        ("13.5x18.0mm Vert", m_bump_vert),
+        ("JST Cable Bundle", m_cable_probe),
+        ("Rear Idler Pin+Cap", cyl_y(4.2, 20.0, 36.9, (0.0, 0.0)) + cyl_y(7.2, 1.8, 36.9, (0.0, 0.0))),
+    ):
         hc = (m_cam ^ bmesh).volume() / 1000.0
         ho = (m_con ^ bmesh).volume() / 1000.0
         assert hc < 0.001 and ho < 0.001, f"Rear cutout collision on {blbl}: Cam={hc}, Con={ho}"
-    print("[REAR 19.6x20mm CUTOUT OK] Clears 18x13.5 (Both orientations!) & JST cable bundle with 0.00000 cm3 collision!")
+    print("[REAR 19.6x20mm + IDLER PIN OK] Clears 18x13.5, JST cable, AND (0,0) Rear Idler Pin+Boss with 0.00000 cm3 collision!")
+
+    # Verify 4x M2 horn screw heads (Ø4.4mm x 2.2mm) & 1x M3 center screw head (Ø5.8mm x 2.6mm) sink FULLY inside 04_Pinion!
+    screw_heads_probe = cyl_y(2.90, 6.0, -11.4, (0.0, 0.0), segs=24)
+    for ang_deg in (0.0, 90.0, 180.0, 270.0):
+        hx = 7.0 * math.cos(math.radians(ang_deg))
+        hz = 7.0 * math.sin(math.radians(ang_deg))
+        screw_heads_probe += cyl_y(2.20, 6.0, -11.4, (hx, hz), segs=24)
+    assert (m_pinion ^ screw_heads_probe).volume() / 1000.0 < 0.001, "Screw heads blocked from sinking into 04_Pinion!"
+    assert (m_cover ^ screw_heads_probe).volume() / 1000.0 < 0.001, "Screw heads hit 09_Front_Cover!"
+    print("[PINION SCREW POCKETS OK] All 4x M2 + 1x M3 center screw heads drop 100% INSIDE 04_Pinion & clear 09_Cover!")
 
     # === 3. ALL STATIC & FULL-STROKE COLLISION CHECKS ===
     for label, ma, mb in (
@@ -906,6 +929,21 @@ def main() -> None:
         title="06_Connectorplate_V14 Raised 6mm Horn Boss: 3.34mm Air Gap Above Stop Pin & 5.61mm Above Wrist!",
         az_deg=0.0,
         el_deg=8.0,
+    )
+    # Render 4: 04_Pinion & 05_Cameraplate close-ups proving M2 horn screw sinks + Rear Idler Pin opening!
+    render_solid_cad(
+        [(to_trimesh(m_pinion), (225, 205, 65)), (to_trimesh(screw_heads_probe), (220, 55, 55))],
+        SCRATCH_DIR / "v14_pinion_screw_pockets_proof.png",
+        title="04_Heavy_Pinion_Gear_V14: 4x M2 (Ø4.7mm) + Center M3 (Ø6mm) Screw Heads Sink Deep Inside Gear!",
+        az_deg=-42.0,
+        el_deg=24.0,
+    )
+    render_solid_cad(
+        [(to_trimesh(m_cam), (125, 92, 185))],
+        SCRATCH_DIR / "v14_cameraplate_rear_pin_proof.png",
+        title="05_Cameraplate_V14: Center (0,0) Rear Idler Pin Bore (Ø9mm + Ø15mm Boss) + 19.6x20mm Cutout!",
+        az_deg=-138.0,
+        el_deg=18.0,
     )
     print("[RENDER OK] V14 proof visuals saved cleanly!")
 
