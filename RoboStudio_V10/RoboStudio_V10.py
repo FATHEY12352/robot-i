@@ -185,6 +185,9 @@ class RoboStudioV10(ctk.CTk):
         self.is_connected = False
         self._connecting = False
         self.teleop_active = False
+        self.manual_control_active = False
+        self._manual_syncing = False
+        self._manual_last_send: Dict[int, float] = {}
         self.stop_requested = False
         self.loop_hz = 0.0
         self.teleop_response_mode = "Zero-Lag (Direct)"
@@ -373,6 +376,14 @@ class RoboStudioV10(ctk.CTk):
                 pass
         if hasattr(self, "video_panel"):
             self.video_panel.apply_language()
+        if hasattr(self, "manual_ctrl_btn"):
+            self.manual_ctrl_btn.configure(
+                text=self.i18n.t("btn_manual_disable" if self.manual_control_active else "btn_manual_enable")
+            )
+        if hasattr(self, "manual_hint_lbl"):
+            self.manual_hint_lbl.configure(
+                text=self.i18n.t("manual_hint_on" if self.manual_control_active else "manual_hint_off")
+            )
 
     def _on_theme_selected(self, mode: str):
         ctk.set_appearance_mode(mode)
@@ -676,6 +687,23 @@ class RoboStudioV10(ctk.CTk):
         btn_unlock.pack(side="left", padx=6, pady=6)
         self.i18n.bind(btn_unlock, "btn_unlock_limits")
 
+        # Direct Zero-Jump Manual Slider Control Bar (No Leader Arm Needed!)
+        manual_bar = ctk.CTkFrame(right_panel, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=ACCENT_BLUE)
+        manual_bar.pack(fill="x", padx=12, pady=(0, 6))
+
+        self.manual_ctrl_btn = ctk.CTkButton(
+            manual_bar, text=self.i18n.t("btn_manual_enable"), fg_color=ACCENT_BLUE, hover_color=HOVER_BLUE,
+            font=ctk.CTkFont(size=12, weight="bold"), width=265, height=30,
+            command=self.toggle_manual_slider_control
+        )
+        self.manual_ctrl_btn.pack(side="left", padx=10, pady=6)
+
+        self.manual_hint_lbl = ctk.CTkLabel(
+            manual_bar, text=self.i18n.t("manual_hint_off"),
+            font=ctk.CTkFont(size=11), text_color=TEXT_MUTED
+        )
+        self.manual_hint_lbl.pack(side="left", padx=6, pady=6)
+
         # Joint Table
         joints_frame = ctk.CTkFrame(right_panel, fg_color=CARD_BG, corner_radius=6, border_width=1, border_color=BORDER_COLOR)
         joints_frame.pack(fill="both", expand=True, padx=12, pady=6)
@@ -691,8 +719,11 @@ class RoboStudioV10(ctk.CTk):
 
         self.joint_detail_rows = []
         for j in range(1, 7):
-            r = ctk.CTkFrame(joints_frame, fg_color="transparent", height=38)
-            r.pack(fill="x", padx=6, pady=3)
+            j_card = ctk.CTkFrame(joints_frame, fg_color=CARD_HEADER, corner_radius=6)
+            j_card.pack(fill="x", padx=6, pady=3)
+
+            r = ctk.CTkFrame(j_card, fg_color="transparent", height=34)
+            r.pack(fill="x", padx=4, pady=(4, 2))
 
             ctk.CTkLabel(r, text=f"J{j}", width=55, font=ctk.CTkFont(weight="bold"), text_color=TEXT_PRIMARY).pack(side="left", padx=2)
             pos_lbl = ctk.CTkLabel(r, text="2048", width=100, font=ctk.CTkFont(family="Consolas", size=12))
@@ -730,10 +761,46 @@ class RoboStudioV10(ctk.CTk):
             )
             dir_btn.pack(side="left", padx=2)
 
+            # Direct Manual Control Slider Row (Zero-Jump, works solo without Leader arm!)
+            m_row = ctk.CTkFrame(j_card, fg_color="transparent", height=28)
+            m_row.pack(fill="x", padx=6, pady=(0, 5))
+
+            ctk.CTkLabel(m_row, text=f"Manual J{j}:", width=72, anchor="w", font=ctk.CTkFont(size=11, weight="bold"), text_color=TEXT_MUTED).pack(side="left", padx=(2, 4))
+
+            btn_minus = ctk.CTkButton(
+                m_row, text="-25", width=42, height=22, fg_color=BTN_NEUTRAL, hover_color=HOVER_NEUTRAL,
+                text_color=TEXT_PRIMARY, font=ctk.CTkFont(family="Consolas", size=11, weight="bold"),
+                state="disabled", command=lambda jid=j: self._nudge_manual_joint(jid, -25)
+            )
+            btn_minus.pack(side="left", padx=2)
+
+            manual_slider = ctk.CTkSlider(
+                m_row, from_=0, to=4095, number_of_steps=4095,
+                button_color=ACCENT_GREEN, progress_color=ACCENT_BLUE,
+                state="disabled", command=lambda val, jid=j: self._on_manual_joint_slider(jid, val)
+            )
+            manual_slider.set(2048)
+            manual_slider.pack(side="left", fill="x", expand=True, padx=6)
+
+            btn_plus = ctk.CTkButton(
+                m_row, text="+25", width=42, height=22, fg_color=BTN_NEUTRAL, hover_color=HOVER_NEUTRAL,
+                text_color=TEXT_PRIMARY, font=ctk.CTkFont(family="Consolas", size=11, weight="bold"),
+                state="disabled", command=lambda jid=j: self._nudge_manual_joint(jid, +25)
+            )
+            btn_plus.pack(side="left", padx=2)
+
+            manual_val_lbl = ctk.CTkLabel(
+                m_row, text="2048 (180.0°)", width=108, font=ctk.CTkFont(family="Consolas", size=11, weight="bold"),
+                text_color=TEXT_MUTED
+            )
+            manual_val_lbl.pack(side="left", padx=(6, 2))
+
             self.joint_detail_rows.append({
                 "pos_lbl": pos_lbl, "bar": bar, "off_lbl": off_lbl,
                 "scale_slider": scale_slider, "scale_lbl": scale_lbl,
                 "slider": spd_slider, "spd_lbl": spd_val_lbl, "dir_btn": dir_btn,
+                "manual_row": m_row, "manual_slider": manual_slider,
+                "manual_minus": btn_minus, "manual_plus": btn_plus, "manual_val": manual_val_lbl,
             })
 
     def _refresh_arm_cards(self):
@@ -800,6 +867,8 @@ class RoboStudioV10(ctk.CTk):
         arm.source_mode = mode
 
     def _select_arm_to_configure(self, arm: ArmSlotData):
+        if self.manual_control_active and arm is not self.selected_target_arm:
+            self._set_manual_control_state(False)
         self.selected_target_arm = arm
         mode_hint = f" [{arm.source_mode}]" if arm.arm_type == "Leader" else ""
         self.selected_arm_title.configure(text=f"{arm.name} ({arm.port}){mode_hint}")
@@ -832,7 +901,140 @@ class RoboStudioV10(ctk.CTk):
                 fg_color=BTN_NEUTRAL if d == 1 else ACCENT_BLUE,
                 text_color=TEXT_PRIMARY if d == 1 else "#FFFFFF",
             )
+            # Show manual slider controls for motor arms (Follower / Servo Leader), hide for ESP32 Encoder
+            is_servo_arm = not (arm.arm_type == "Leader" and arm.source_mode == "ESP32 Encoder")
+            m_state = "normal" if (self.manual_control_active and is_servo_arm and arm.is_connected) else "disabled"
+            row["manual_slider"].configure(state=m_state)
+            row["manual_minus"].configure(state=m_state)
+            row["manual_plus"].configure(state=m_state)
+            if not self.manual_control_active:
+                self._manual_syncing = True
+                cur_p = max(0, min(4095, int(arm.positions.get(j, 2048))))
+                row["manual_slider"].set(cur_p)
+                row["manual_val"].configure(text=f"{cur_p:4d} ({cur_p * 360.0 / 4095.0:5.1f}°)", text_color=TEXT_MUTED)
+                self._manual_syncing = False
         self._update_joint_live_readings_only()
+
+    def _set_manual_control_state(self, active: bool):
+        self.manual_control_active = active
+        if hasattr(self, "manual_ctrl_btn"):
+            self.manual_ctrl_btn.configure(
+                text=self.i18n.t("btn_manual_disable" if active else "btn_manual_enable"),
+                fg_color=ACCENT_RED if active else ACCENT_BLUE,
+                hover_color=HOVER_RED if active else HOVER_BLUE,
+            )
+        if hasattr(self, "manual_hint_lbl"):
+            self.manual_hint_lbl.configure(
+                text=self.i18n.t("manual_hint_on" if active else "manual_hint_off"),
+                text_color=STATUS_OK if active else TEXT_MUTED,
+            )
+        m_state = "normal" if active else "disabled"
+        for row in self.joint_detail_rows:
+            row["manual_slider"].configure(state=m_state)
+            row["manual_minus"].configure(state=m_state)
+            row["manual_plus"].configure(state=m_state)
+            row["manual_val"].configure(text_color=STATUS_INFO if active else TEXT_MUTED)
+
+    def toggle_manual_slider_control(self):
+        """
+        Zero-Jump Direct Motor Slider Control:
+        1. Reads live Present_Position of all 6 motors BEFORE enabling torque.
+        2. Locks every slider silently to the exact current position.
+        3. Writes Goal_Position = current_position BEFORE Torque ON -> 0 mm jump!
+        4. Moves ONLY when the user drags a slider or taps -25 / +25.
+        """
+        if not self.manual_control_active:
+            arm = self.selected_target_arm
+            if not arm or (arm.arm_type == "Leader" and arm.source_mode == "ESP32 Encoder"):
+                arm = self.follower_arms[0] if self.follower_arms else None
+                if arm:
+                    self._select_arm_to_configure(arm)
+            if not arm or not arm.is_connected or not arm.bus or not arm.bus.is_open:
+                self.status_lbl.configure(text="⚠️ Connect Follower arm first to enable Manual Sliders!", text_color=STATUS_ERR)
+                return
+
+            # Stop Leader Teleop so Leader never fights manual sliders
+            if self.teleop_active:
+                self.teleop_active = False
+                self.top_teleop_btn.configure(text=self.i18n.t("btn_teleop_start"), fg_color=ACCENT_GREEN, hover_color=HOVER_GREEN)
+                arm.bus.set_polling_paused(False)
+
+            self._manual_syncing = True
+            try:
+                cur_positions: Dict[int, int] = {}
+                for m in self.motor_ids:
+                    p = arm.bus.read_position(m)
+                    if p is None:
+                        p = arm.bus.telemetry[m].position if arm.bus.telemetry[m].online else arm.positions.get(m, 2048)
+                    p = max(0, min(4095, int(p)))
+                    cur_positions[m] = p
+                    arm.positions[m] = p
+                    arm.mapped_targets[m] = p
+                    arm.last_sent_targets[m] = p
+                    arm.filtered_targets[m] = float(p)
+                    row = self.joint_detail_rows[m - 1]
+                    row["manual_slider"].set(p)
+                    row["manual_val"].configure(text=f"{p:4d} ({p * 360.0 / 4095.0:5.1f}°)", text_color=STATUS_INFO)
+
+                # Smooth safe profile + 35% gripper protection BEFORE enabling torque
+                for m in self.motor_ids:
+                    spd = max(300, min(1800, int(arm.joint_speeds.get(m, 800))))
+                    arm.bus.set_profile(m, speed=spd, acc=60)
+                arm.bus.set_torque_limit(6, 350)
+
+                # CRITICAL ZERO-JUMP: write Goal_Position = current pose BEFORE Torque ON!
+                arm.bus.sync_write_positions(cur_positions)
+                arm.torque_enabled = True
+                arm.bus.set_torque_all(self.motor_ids, enable=True)
+            finally:
+                self._manual_syncing = False
+
+            self._set_manual_control_state(True)
+            self.arm_torque_btn.configure(text=self.i18n.t("btn_torque_off"), fg_color=ACCENT_GREEN, text_color="#FFFFFF")
+            self.status_lbl.configure(
+                text=f"🎚 Manual Sliders ACTIVE on {arm.name} (locked to current pose — zero jump!)",
+                text_color=STATUS_OK,
+            )
+        else:
+            self._set_manual_control_state(False)
+            self.status_lbl.configure(text="⏹ Manual Sliders disabled.", text_color=STATUS_INFO)
+
+    def _send_manual_joint_target(self, jid: int, raw_val: float, force: bool = False):
+        if self._manual_syncing or not self.manual_control_active:
+            return
+        arm = self.selected_target_arm
+        if not arm or not arm.is_connected or not arm.bus or not arm.bus.is_open:
+            return
+        mn = max(0, arm.min_12bit.get(jid, 0))
+        mx = min(4095, arm.max_12bit.get(jid, 4095))
+        if mx <= mn + 20:
+            mn, mx = 0, 4095
+        tgt = max(mn, min(mx, int(round(raw_val))))
+        row = self.joint_detail_rows[jid - 1]
+        row["manual_val"].configure(text=f"{tgt:4d} ({tgt * 360.0 / 4095.0:5.1f}°)")
+
+        now = time.perf_counter()
+        if not force and (now - self._manual_last_send.get(jid, 0.0)) < 0.025:
+            return
+        self._manual_last_send[jid] = now
+        arm.mapped_targets[jid] = tgt
+        arm.last_sent_targets[jid] = tgt
+        arm.filtered_targets[jid] = float(tgt)
+        arm.bus.sync_write_positions({jid: tgt})
+
+    def _on_manual_joint_slider(self, jid: int, val: float):
+        self._send_manual_joint_target(jid, val, force=False)
+
+    def _nudge_manual_joint(self, jid: int, delta: int):
+        if not self.manual_control_active:
+            return
+        row = self.joint_detail_rows[jid - 1]
+        cur = float(row["manual_slider"].get())
+        nxt = max(0.0, min(4095.0, cur + delta))
+        self._manual_syncing = True
+        row["manual_slider"].set(nxt)
+        self._manual_syncing = False
+        self._send_manual_joint_target(jid, nxt, force=True)
 
     def _update_joint_live_readings_only(self):
         """Lightweight live update: ONLY text & bar for Tab 1 (no slider resets!)."""
@@ -849,6 +1051,12 @@ class RoboStudioV10(ctk.CTk):
                 pos = arm.positions.get(j, 2048)
                 row["pos_lbl"].configure(text=f"{pos:4d} / 4095")
                 row["bar"].set(max(0.0, min(1.0, pos / 4095.0)))
+                # While manual mode is OFF, keep slider indicator silently aligned to live pose
+                if not self.manual_control_active:
+                    self._manual_syncing = True
+                    row["manual_slider"].set(max(0, min(4095, int(pos))))
+                    row["manual_val"].configure(text=f"{pos:4d} ({pos * 360.0 / 4095.0:5.1f}°)")
+                    self._manual_syncing = False
 
             if arm.arm_type == "Leader" and arm.source_mode == "ESP32 Encoder" and arm.esp32_driver:
                 lbl_ar, col_hex, _, _, _ = arm.esp32_driver.get_magnet_health(j)
@@ -2928,6 +3136,8 @@ class RoboStudioV10(ctk.CTk):
 
     def toggle_teleop(self):
         if not self.teleop_active:
+            if self.manual_control_active:
+                self._set_manual_control_state(False)
             ref_leader = self.leader_arms[0] if self.leader_arms else None
             for f_arm in self.follower_arms:
                 if f_arm.is_connected and f_arm.bus:
@@ -2959,6 +3169,8 @@ class RoboStudioV10(ctk.CTk):
 
     def emergency_stop(self):
         self.teleop_active = False
+        if self.manual_control_active:
+            self._set_manual_control_state(False)
         self.lerobot_runner.terminate_active_processes()
         if hasattr(self, "video_panel"):
             self.video_panel.maybe_auto_stop()
@@ -3008,7 +3220,7 @@ class RoboStudioV10(ctk.CTk):
                                     l_arm.max_12bit[m] = max(l_arm.max_12bit[m], p)
 
                     primary_leader = self.leader_arms[0] if self.leader_arms else None
-                    if primary_leader:
+                    if primary_leader and not self.manual_control_active:
                         for f_arm in self.follower_arms:
                             targets = {}
                             for m in self.motor_ids:

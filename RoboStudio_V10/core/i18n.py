@@ -174,6 +174,26 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ru": "Окно графиков",
         "ar": "نافذة الرسوم الحية",
     },
+    "btn_manual_enable": {
+        "en": "🎚 Enable Manual Sliders (Zero-Jump)",
+        "ru": "🎚 Вкл. ручные ползунки (без рывка)",
+        "ar": "🎚 تفعيل التحكم بالسلايدر (بدون حركة مفاجئة)",
+    },
+    "btn_manual_disable": {
+        "en": "⏹ Disable Manual Sliders",
+        "ru": "⏹ Выкл. ручные ползунки",
+        "ar": "⏹ إيقاف التحكم بالسلايدر",
+    },
+    "manual_hint_off": {
+        "en": "Zero-Jump: Sliders lock to current arm pose on enable — moves only when you drag.",
+        "ru": "Без рывка: ползунки фиксируют текущую позу — рука движется только при сдвиге.",
+        "ar": "آمن تماماً: عند التفعيل يثبت الذراع مكانه ولا يتحرك إلا مع سحبك للسلايدر.",
+    },
+    "manual_hint_on": {
+        "en": "ACTIVE: Drag any joint slider (or -25 / +25) to move directly without Leader arm.",
+        "ru": "АКТИВНО: двигайте ползунки суставов напрямую без Leader-руки.",
+        "ar": "نشط الآن: حرّك أي سلايدر (أو -25 / +25) لتحريك الموتور مباشرة بدون Leader.",
+    },
     # Telemetry & Graphs Tab
     "tel_select_arm": {
         "en": "Monitored Arm:",
