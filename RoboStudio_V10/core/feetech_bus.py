@@ -219,6 +219,20 @@ class FeetechBus:
                 self.set_torque(m_id, enable)
                 time.sleep(0.004)
 
+    def set_torque_limit(self, servo_id: int, limit_0_1000: int = 350) -> bool:
+        """Cap RAM Torque_Limit (0x30, 0..1000) so the gripper holds cubes gently without snapping jaws."""
+        if not self.is_open:
+            return False
+        lim = max(50, min(1000, int(limit_0_1000)))
+        with self.lock:
+            try:
+                self.ser.reset_input_buffer()
+                self._write_packet(servo_id, INST_WRITE, bytes([0x30]) + struct.pack("<H", lim))
+                self._read_response()
+                return True
+            except Exception:
+                return False
+
     def set_profile(self, servo_id: int, speed: int = 0, acc: int = 254):
         """ضبط تسارع وسرعة الموتور (0x29 Acc, 0x2E Speed) مع انتظار رد نصف-مزدوج لمنع تصادم الحزم."""
         if not self.is_open:

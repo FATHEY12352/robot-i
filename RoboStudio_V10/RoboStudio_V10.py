@@ -2887,6 +2887,7 @@ class RoboStudioV10(ctk.CTk):
                                 bus.set_profile(m, speed=0, acc=254)
                                 arm.min_12bit[m] = 0
                                 arm.max_12bit[m] = 4095
+                            bus.set_torque_limit(6, 350)  # Cap gripper torque to 35% to protect jaws
                             bus.start_telemetry_polling(self.motor_ids, hz=12.0)
                         else:
                             arm.is_connected = False
@@ -2945,6 +2946,7 @@ class RoboStudioV10(ctk.CTk):
                         f_arm.bus.set_torque_all(self.motor_ids, enable=True)
                     for m in self.motor_ids:
                         f_arm.bus.set_profile(m, speed=0, acc=254)
+                    f_arm.bus.set_torque_limit(6, 350)  # Gentle 35% gripper hold force
                     f_arm.bus.set_polling_paused(True)
             self.teleop_active = True
             self.top_teleop_btn.configure(text=self.i18n.t("btn_teleop_stop"), fg_color=ACCENT_RED, hover_color=HOVER_RED)
