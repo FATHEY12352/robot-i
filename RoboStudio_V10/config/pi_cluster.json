@@ -1,0 +1,118 @@
+{
+  "nodes": {
+    "pi1": {
+      "label": "Pi 1 — Arm A (Box Arm)",
+      "host": "192.168.1.108",
+      "hostname": "P1-ropoi",
+      "port": 22,
+      "username": "fathey",
+      "password": "197328",
+      "arm_type": "so101 (SO-101)",
+      "serial_port": "/dev/ttyACM0",
+      "calib_id": "my_follower",
+      "model_name": "act_so101_pick_place_v4_step30000",
+      "fps": 30,
+      "n_action_steps": "Auto",
+      "temporal_blend": "Auto (6 steps)",
+      "interp": 1,
+      "inference_mode": "remote_gpu",
+      "server_port": 7447,
+      "cam_controls": {
+        "0": {
+          "auto_exposure": 1,
+          "exposure_time_absolute": 55,
+          "gain": 0,
+          "brightness": -15,
+          "contrast": 40,
+          "saturation": 60,
+          "sharpness": 14,
+          "gamma": 95,
+          "backlight_compensation": 0
+        },
+        "2": {
+          "auto_exposure": 1,
+          "exposure_time_absolute": 40,
+          "gain": 0,
+          "brightness": -15,
+          "contrast": 40,
+          "sharpness": 14,
+          "saturation": 60,
+          "gamma": 95,
+          "backlight_compensation": 0
+        }
+      },
+      "task": "Pick the target object and place it into the box",
+      "cameras": {
+        "top": {
+          "enabled": false,
+          "index": 1
+        },
+        "wrist": {
+          "enabled": true,
+          "index": 0
+        },
+        "front": {
+          "enabled": true,
+          "index": 2
+        }
+      }
+    },
+    "pi2": {
+      "label": "Pi 2 — Arm B (Plate Arm)",
+      "host": "192.168.1.74",
+      "hostname": "P2-roboi",
+      "port": 22,
+      "username": "fathey",
+      "password": "197328",
+      "arm_type": "so101 (SO-101)",
+      "serial_port": "/dev/ttyACM0",
+      "calib_id": "my_followerB",
+      "model_name": "act_so101_pick_place_v4_ARM_B_step15000",
+      "fps": 30,
+      "n_action_steps": "Auto",
+      "temporal_blend": "Auto (6 steps)",
+      "interp": 1,
+      "inference_mode": "remote_gpu",
+      "server_port": 7448,
+      "cam_controls": {
+        "0": {
+          "auto_exposure": 1,
+          "exposure_time_absolute": 55,
+          "gain": 0,
+          "brightness": -15,
+          "contrast": 40,
+          "saturation": 60,
+          "sharpness": 14,
+          "gamma": 95,
+          "backlight_compensation": 0
+        },
+        "2": {
+          "auto_exposure": 1,
+          "exposure_time_absolute": 55,
+          "gain": 0,
+          "brightness": -15,
+          "contrast": 40,
+          "saturation": 60,
+          "sharpness": 14,
+          "gamma": 95,
+          "backlight_compensation": 0
+        }
+      },
+      "task": "Pick the target object and place it into the box",
+      "cameras": {
+        "top": {
+          "enabled": true,
+          "index": 2
+        },
+        "wrist": {
+          "enabled": true,
+          "index": 0
+        },
+        "front": {
+          "enabled": false,
+          "index": 1
+        }
+      }
+    }
+  }
+}

@@ -383,6 +383,30 @@ class LeRobotRunner:
     def default_num_workers(os_name: Optional[str] = None) -> int:
         return 0 if (os_name or os.name) == "nt" else 4
 
+    @staticmethod
+    def lighting_transforms_args(gpu_compile: bool = False) -> List[str]:
+        """Returns verified LeRobot GPU augmentation flags for yellow/white/dim lighting robustness."""
+        tfs_json = json.dumps(
+            {
+                "brightness": {"weight": 1.0, "type": "ColorJitter", "kwargs": {"brightness": [0.65, 1.40]}},
+                "contrast": {"weight": 1.0, "type": "ColorJitter", "kwargs": {"contrast": [0.70, 1.35]}},
+                "saturation": {"weight": 1.0, "type": "ColorJitter", "kwargs": {"saturation": [0.55, 1.45]}},
+                "hue": {"weight": 1.0, "type": "ColorJitter", "kwargs": {"hue": [-0.06, 0.06]}},
+                "planck": {"weight": 1.5, "type": "PlanckianJitter", "kwargs": {"temperature": [3000, 15000]}},
+                "gamma": {"weight": 1.0, "type": "GammaCorrection", "kwargs": {"gamma": [0.65, 1.55]}},
+                "shadow": {"weight": 0.7, "type": "RandomShadow", "kwargs": {}},
+            },
+            separators=(",", ":"),
+        )
+        return [
+            "--dataset.image_transforms.enable=true",
+            "--dataset.image_transforms.backend=gpu",
+            f"--dataset.image_transforms.gpu_compile={'true' if gpu_compile else 'false'}",
+            "--dataset.image_transforms.max_num_transforms=4",
+            "--dataset.image_transforms.random_order=true",
+            f"--dataset.image_transforms.tfs={tfs_json}",
+        ]
+
     def build_train_command(
         self,
         repo_id: str = "voidstore/so101_pick_place",
@@ -396,8 +420,9 @@ class LeRobotRunner:
         num_workers: Optional[int] = None,
         device: str = "cuda",
         resume: bool = False,
+        enable_lighting_aug: bool = True,
     ) -> List[str]:
-        """Builds lerobot-train command via train_act_wrapper.py (TF32 enabled, AMP disabled)."""
+        """Builds lerobot-train command via train_act_wrapper.py (TF32 enabled, AMP disabled, lighting-robust aug)."""
         py_bin = self.get_python_exe()
         wrapper_path = self.root_dir / "core" / "train_act_wrapper.py"
 
@@ -432,6 +457,8 @@ class LeRobotRunner:
             "--save_checkpoint=true",
             "--policy.use_amp=false",
         ]
+        if enable_lighting_aug:
+            cmd.extend(self.lighting_transforms_args(gpu_compile=False))
         if resume:
             cmd.append("--resume=true")
         return cmd
@@ -518,12 +545,13 @@ class LeRobotRunner:
         steps: int = 25000,
         save_freq: int = 5000,
         log_freq: int = 200,
+        enable_lighting_aug: bool = True,
     ) -> str:
-        """Generates ready-to-paste RTX 4090 Pro (V3+) cloud lerobot-train command."""
+        """Generates ready-to-paste RTX 4090 Pro (V3+) cloud lerobot-train command with lighting augmentation."""
         clean_repo = repo_id.strip().replace(" ", "_")
         ds_name = Path(clean_repo).name
         job_name = f"act_{ds_name}"
-        return (
+        base = (
             f"lerobot-train "
             f"--dataset.repo_id={clean_repo} "
             f"--dataset.root=/home/ubuntu/datasets/{ds_name} "
@@ -538,6 +566,10 @@ class LeRobotRunner:
             f"--save_freq={int(save_freq)} "
             f"--log_freq={int(log_freq)}"
         )
+        if enable_lighting_aug:
+            aug_parts = [f"'{a}'" if "--dataset.image_transforms.tfs=" in a else a for a in self.lighting_transforms_args(gpu_compile=False)]
+            return base + " " + " ".join(aug_parts)
+        return base
 
     # -------------------------------------------------------------------------
     # 6. Interactive Terminal Window Launcher

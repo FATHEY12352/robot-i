@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoboStudio V10 — Architecture, Palette & Conference Dual-Arm Blueprint</title>
+  <style>
+    :root {
+      --bg: #0B1120;
+      --surface: #111A2E;
+      --surface-2: #16223A;
+      --border: #243451;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --cyan: #0EA5E9;
+      --emerald: #10B981;
+      --amber: #D97706;
+      --rose: #E11D48;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 28px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand h1 { font-size: 22px; color: var(--cyan); letter-spacing: 0.4px; }
+    .brand p { font-size: 13px; color: var(--muted); }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .pill.cyan { border-color: var(--cyan); color: var(--cyan); }
+    .pill.emerald { border-color: var(--emerald); color: var(--emerald); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .card h2 {
+      font-size: 15px;
+      margin-bottom: 12px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .swatch {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+    }
+    .swatch-bar { height: 28px; border-radius: 6px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.08); }
+    .swatch code { font-family: Consolas, monospace; color: var(--muted); font-size: 11px; }
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
+    ul.clean li strong { color: var(--text); }
+    .stage-svg {
+      width: 100%;
+      border-radius: 10px;
+      background: #080E1B;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .badge-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .badge {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .badge b { color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <h1>ROBOSTUDIO V10 — Conference Readiness &amp; Visual Spec</h1>
+        <p>Robo I Sovereign Dual-Arm Embodied AI Platform • Clean Zero-Calibration Release</p>
+      </div>
+      <div class="pills">
+        <span class="pill cyan">EN • RU • AR Live i18n</span>
+        <span class="pill emerald">Dark &amp; Light Mode</span>
+        <span class="pill cyan">Rerun + 2×2 Oscilloscope</span>
+        <span class="pill emerald">CAM 3 Auto B-Roll MP4</span>
+      </div>
+    </header>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2><span class="dot" style="background:var(--cyan)"></span>Minimalist 2-3 Color Web-Grade Palette</h2>
+        <div class="swatches">
+          <div class="swatch">
+            <div class="swatch-bar" style="background:#0B1120"></div>
+            <div>Deep Slate BG</div>
+            <code>#0B1120 / #F1F5F9</code>
+          </div>
+          <div class="swatch">
+            <div class="swatch-bar" style="background:#111A2E"></div>
+            <div>Card Surface</div>
+            <code>#111A2E / #FFFFFF</code>
+          </div>
+          <div class="swatch">
+            <div class="swatch-bar" style="background:#243451"></div>
+            <div>Hairline Border</div>
+            <code>#243451 / #CBD5E1</code>
+          </div>
+          <div class="swatch">
+            <div class="swatch-bar" style="background:#0EA5E9"></div>
+            <div>Primary Cyan</div>
+            <code>#0EA5E9 / #0284C7</code>
+          </div>
+          <div class="swatch">
+            <div class="swatch-bar" style="background:#10B981"></div>
+            <div>Secondary Emerald</div>
+            <code>#10B981 / #059669</code>
+          </div>
+          <div class="swatch">
+            <div class="swatch-bar" style="background:#E11D48"></div>
+            <div>Safety E-STOP/REC</div>
+            <code>#E11D48 / #DC2626</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot" style="background:var(--emerald)"></span>V10 Performance &amp; Feature Upgrades</h2>
+        <ul class="clean">
+          <li><strong>10× Smoother UI:</strong> Active-tab-only repainting, non-blocking COM port connect worker, zero slider overwrite jitter.</li>
+          <li><strong>Multi-Monitor Safe:</strong> Removed broken global widget scaling; added debounced canvas reflow guard + universal mouse-wheel scroll router.</li>
+          <li><strong>Live 2×2 Telemetry Oscilloscope:</strong> Zero-lag <code>tk.Canvas</code> waveforms for Position, Torque/Load %, Voltage (V), Current (mA) + Pop-Out window + CSV export.</li>
+          <li><strong>Live Rerun + Auto B-Roll Video:</strong> <code>--display_data=true</code> enabled by default + dedicated <code>CAM 3</code> MP4 recorder with custom save folder.</li>
+          <li><strong>Lighting-Robust GPU Training:</strong> <code>PlanckianJitter(3000K..15000K)</code> + <code>GammaCorrection</code> + <code>ColorJitter</code> + <code>RandomShadow</code>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="dot" style="background:var(--cyan)"></span>Recommended Conference Dual-Arm Booth Layout (Two Independent Workzones)</h2>
+      <svg class="stage-svg" viewBox="0 0 1100 320" xmlns="http://www.w3.org/2000/svg">
+        <!-- Table background -->
+        <rect x="20" y="18" width="1060" height="284" rx="14" fill="#0F172A" stroke="#243451" stroke-width="2"/>
+        <!-- White Watman Left Sheet (Zone A) -->
+        <rect x="48" y="38" width="470" height="244" rx="8" fill="#F8FAFC" stroke="#0EA5E9" stroke-width="3"/>
+        <text x="68" y="64" fill="#0284C7" font-size="14" font-weight="700">ZONE A — ARM 1 (Independent Watman A1 Sheet)</text>
+        <!-- Arm 1 Base -->
+        <rect x="235" y="216" width="96" height="54" rx="8" fill="#0F172A"/>
+        <text x="283" y="248" text-anchor="middle" fill="#F1F5F9" font-size="12" font-weight="700">ARM 1</text>
+        <!-- Arm 1 Overhead Cam Stand -->
+        <circle cx="283" cy="274" r="7" fill="#0EA5E9"/>
+        <!-- Cyan Cube (Best Pick!) -->
+        <rect x="175" y="112" width="38" height="38" rx="5" fill="#06B6D4" stroke="#0F172A" stroke-width="2"/>
+        <text x="194" y="168" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">Cyan Cube (Best)</text>
+        <!-- Target Drop Zone A -->
+        <rect x="325" y="102" width="118" height="62" rx="8" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-dasharray="6,4"/>
+        <text x="384" y="138" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">Dark Target Zone</text>
+        <!-- Arrow A -->
+        <path d="M 222 130 C 260 95, 292 95, 318 125" fill="none" stroke="#0284C7" stroke-width="2.5" stroke-dasharray="5,3"/>
+
+        <!-- Center Separation Gap -->
+        <line x1="550" y1="30" x2="550" y2="290" stroke="#334155" stroke-width="2" stroke-dasharray="8,6"/>
+        <rect x="538" y="96" width="24" height="128" rx="6" fill="#0F172A"/>
+        <text x="550" y="160" text-anchor="middle" fill="#94A3B8" font-size="11" font-weight="700" transform="rotate(-90 550 160)">~15 cm Buffer Zone</text>
+
+        <!-- White Watman Right Sheet (Zone B) -->
+        <rect x="582" y="38" width="470" height="244" rx="8" fill="#F8FAFC" stroke="#10B981" stroke-width="3"/>
+        <text x="602" y="64" fill="#059669" font-size="14" font-weight="700">ZONE B — ARM 2 (Independent Watman A1 Sheet)</text>
+        <!-- Arm 2 Base -->
+        <rect x="769" y="216" width="96" height="54" rx="8" fill="#0F172A"/>
+        <text x="817" y="248" text-anchor="middle" fill="#F1F5F9" font-size="12" font-weight="700">ARM 2</text>
+        <circle cx="817" cy="274" r="7" fill="#10B981"/>
+        <!-- Royal Blue Cube -->
+        <rect x="709" y="112" width="38" height="38" rx="5" fill="#1D4ED8" stroke="#0F172A" stroke-width="2"/>
+        <text x="728" y="168" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">Blue Cube (#2)</text>
+        <!-- Target Drop Zone B -->
+        <rect x="859" y="102" width="118" height="62" rx="8" fill="none" stroke="#0F172A" stroke-width="2.5" stroke-dasharray="6,4"/>
+        <text x="918" y="138" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="700">Dark Target Zone</text>
+        <path d="M 756 130 C 794 95, 826 95, 852 125" fill="none" stroke="#059669" stroke-width="2.5" stroke-dasharray="5,3"/>
+
+        <!-- External B-Roll Camera (Digma DiCam 880 on Light Stand) -->
+        <rect x="470" y="266" width="160" height="28" rx="6" fill="#E11D48"/>
+        <text x="550" y="284" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">CAM 3 B-Roll (DiCam 880)</text>
+      </svg>
+      <div class="badge-row">
+        <div class="badge"><b>Top Pick Cube:</b> Cyan/Turquoise (max contrast vs white Watman &amp; black jaws)</div>
+        <div class="badge"><b>Avoid:</b> Gray cube (blends with shadows under conference lighting)</div>
+        <div class="badge"><b>Zero Cross-Arm Interference:</b> Each arm sees only its own white sheet &amp; cube</div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
