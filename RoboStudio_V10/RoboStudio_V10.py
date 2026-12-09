@@ -1281,6 +1281,21 @@ class RoboStudioV10(ctk.CTk):
         if not arm or not arm.bus or not arm.bus.is_open:
             return
         arm.torque_enabled = not arm.torque_enabled
+        if arm.torque_enabled:
+            # Zero-Jump Safety: write Goal_Position = live Present_Position BEFORE Torque ON!
+            cur_pos = {}
+            for m in self.motor_ids:
+                p = arm.bus.read_position(m)
+                if p is None:
+                    p = arm.bus.telemetry[m].position if arm.bus.telemetry[m].online else arm.positions.get(m, 2048)
+                p = max(0, min(4095, int(p)))
+                cur_pos[m] = p
+                arm.positions[m] = p
+                arm.filtered_targets[m] = float(p)
+                arm.last_sent_targets[m] = p
+                arm.mapped_targets[m] = p
+            arm.bus.sync_write_positions(cur_pos)
+            arm.bus.set_torque_limit(6, 350)
         arm.bus.set_torque_all(self.motor_ids, enable=arm.torque_enabled)
         self._sync_arm_detail_controls_once()
 
@@ -2387,7 +2402,7 @@ class RoboStudioV10(ctk.CTk):
 
         def _worker():
             try:
-                from lerobot.robots.so_follower.config_so_follower import SOFollowerRobotConfig
+                from lerobot.robots.so_follower.config_so_follower import SO101FollowerConfig
                 from lerobot.robots.utils import make_robot_from_config
                 from lerobot.teleoperators.utils import make_teleoperator_from_config
                 from lerobot.utils.import_utils import register_third_party_plugins
@@ -2399,9 +2414,10 @@ class RoboStudioV10(ctk.CTk):
                 register_third_party_plugins()
                 l = make_teleoperator_from_config(ESP32AS5600LeaderConfig(port=l_port, id=l_id))
                 l.connect(calibrate=False)
-                r = make_robot_from_config(SOFollowerRobotConfig(port=f_port, id=f_id))
+                r = make_robot_from_config(SO101FollowerConfig(port=f_port, id=f_id))
                 r.bus.connect()
-                raw_l = {m: l._raw_12bit[m] for m in l._raw_12bit}
+                # Use unwrapped continuous positions (NEVER raw 0..4095!) so cross-zero J4/J5 never wraps by 4096!
+                cont_l = l.get_continuous_positions()
                 obs_f = r.bus.sync_read("Present_Position")
                 l.disconnect()
                 r.bus.disconnect()
@@ -2418,7 +2434,11 @@ class RoboStudioV10(ctk.CTk):
                     invert = (cal_data[m]["drive_mode"] == 1)
                     f_deg = float(obs_f[m])
                     deg = -f_deg if invert else f_deg
-                    mid = float(raw_l[m]) - (deg * 4095.0 / 360.0)
+                    mid = float(cont_l[m]) - (deg * 4095.0 / 360.0)
+                    # Keep mid inside the calibrated [range_min, range_max] turn so 0/4096 seam never causes a 360° jump
+                    r_mid = 0.5 * (float(cal_data[m].get("range_min", 0)) + float(cal_data[m].get("range_max", 4095)))
+                    k_turn = round((r_mid - mid) / 4096.0)
+                    mid += k_turn * 4096.0
                     cal_data[m]["homing_offset"] = int(round(2047.0 - mid))
                     if m == "wrist_roll":
                         cal_data[m]["range_min"] = 0
@@ -3093,8 +3113,19 @@ class RoboStudioV10(ctk.CTk):
                             arm.torque_enabled = False
                             for m in self.motor_ids:
                                 bus.set_profile(m, speed=0, acc=254)
-                                arm.min_12bit[m] = 0
-                                arm.max_12bit[m] = 4095
+                                # Read actual live EEPROM limits & live position instead of wiping to 0..4095!
+                                lim = bus.read_angle_limits(m)
+                                if lim is not None and lim[1] > lim[0] + 40:
+                                    arm.min_12bit[m], arm.max_12bit[m] = lim[0], lim[1]
+                                else:
+                                    arm.min_12bit[m], arm.max_12bit[m] = 0, 4095
+                                p_now = bus.read_position(m)
+                                if p_now is not None:
+                                    arm.positions[m] = p_now
+                                    arm.continuous_positions[m] = float(p_now)
+                                    arm.filtered_targets[m] = float(p_now)
+                                    arm.last_sent_targets[m] = p_now
+                                    arm.mapped_targets[m] = p_now
                             bus.set_torque_limit(6, 350)  # Cap gripper torque to 35% to protect jaws
                             bus.start_telemetry_polling(self.motor_ids, hz=12.0)
                         else:
@@ -3139,25 +3170,53 @@ class RoboStudioV10(ctk.CTk):
             if self.manual_control_active:
                 self._set_manual_control_state(False)
             ref_leader = self.leader_arms[0] if self.leader_arms else None
+            # Read fresh Leader positions first so home alignment has zero stale data
+            if ref_leader and ref_leader.is_connected and ref_leader.source_mode == "ESP32 Encoder" and ref_leader.esp32_driver:
+                cont_l = ref_leader.esp32_driver.read_continuous_positions()
+                for m in self.motor_ids:
+                    if m in cont_l:
+                        ref_leader.continuous_positions[m] = float(cont_l[m])
+                        ref_leader.positions[m] = int(round(cont_l[m])) % 4096
+
             for f_arm in self.follower_arms:
                 if f_arm.is_connected and f_arm.bus:
-                    if not f_arm.is_home_calibrated and ref_leader:
+                    # Pause telemetry polling first so read_position + sync_write have clean serial access
+                    f_arm.bus.set_polling_paused(True)
+                    cur_f_pos: Dict[int, int] = {}
+                    for m in self.motor_ids:
+                        f_p = f_arm.bus.read_position(m)
+                        if f_p is None:
+                            f_p = f_arm.positions.get(m, 2048)
+                        f_p = max(0, min(4095, int(f_p)))
+                        cur_f_pos[m] = f_p
+                        f_arm.positions[m] = f_p
+
+                    # Zero-Jump Safety: if not freshly zeroed in this session, lock home to current live pose!
+                    # Even if already zeroed, unwrap Leader home_12bit to nearest 4096 turn so 0/4095 seam NEVER jumps!
+                    if ref_leader:
                         for m in self.motor_ids:
                             l_c = int(round(ref_leader.continuous_positions.get(m, ref_leader.positions.get(m, 2048))))
-                            f_p = f_arm.bus.read_position(m) or f_arm.positions.get(m, 2048)
-                            ref_leader.home_12bit[m] = l_c
-                            f_arm.home_12bit[m] = f_p
-                            f_arm.zero_offsets[m] = f_p - l_c
-                            f_arm.filtered_targets[m] = float(f_p)
-                            f_arm.last_sent_targets[m] = int(f_p)
+                            if not f_arm.is_home_calibrated:
+                                ref_leader.home_12bit[m] = l_c
+                                f_arm.home_12bit[m] = cur_f_pos[m]
+                                f_arm.zero_offsets[m] = cur_f_pos[m] - l_c
+                            else:
+                                # Align saved home_12bit to nearest 4096 wrap of current l_c
+                                k_wrap = round((l_c - ref_leader.home_12bit.get(m, l_c)) / 4096.0)
+                                ref_leader.home_12bit[m] = ref_leader.home_12bit.get(m, l_c) + int(k_wrap * 4096)
+                            f_arm.filtered_targets[m] = float(cur_f_pos[m])
+                            f_arm.last_sent_targets[m] = cur_f_pos[m]
+                            f_arm.mapped_targets[m] = cur_f_pos[m]
                         f_arm.is_home_calibrated = True
-                    if not f_arm.torque_enabled:
-                        f_arm.torque_enabled = True
-                        f_arm.bus.set_torque_all(self.motor_ids, enable=True)
+
                     for m in self.motor_ids:
                         f_arm.bus.set_profile(m, speed=0, acc=254)
                     f_arm.bus.set_torque_limit(6, 350)  # Gentle 35% gripper hold force
-                    f_arm.bus.set_polling_paused(True)
+                    # CRITICAL ZERO-JUMP: write Goal_Position = live pose BEFORE enabling Torque!
+                    f_arm.bus.sync_write_positions(cur_f_pos)
+                    if not f_arm.torque_enabled:
+                        f_arm.torque_enabled = True
+                        f_arm.bus.set_torque_all(self.motor_ids, enable=True)
             self.teleop_active = True
             self.top_teleop_btn.configure(text=self.i18n.t("btn_teleop_stop"), fg_color=ACCENT_RED, hover_color=HOVER_RED)
         else:
